@@ -1,6 +1,9 @@
 {% extends "base.html" %}
-{% block title %}{{ actif.nom ~ ' · ' if actif }}{{ type.nom_pluriel }}{{ ' (page ' ~ page ~ ')' if page > 1 }} · Weball{% endblock %}
-{% block description %}{{ (actif.description if actif and actif.description) or type.description }} {{ total }} fiche{{ 's' if total > 1 }} dans l'annuaire Weball.{% endblock %}
+{% block title %}{{ actif.nom ~ ' : ' ~ type.nom_pluriel|lower if actif else type.nom_pluriel ~ ' : annuaire ' ~ groupe.nom|lower }}{{ ' (page ' ~ page ~ ')' if page > 1 }} | Weball{% endblock %}
+{% block description %}{% if actif %}{{ total }} fiche{{ 's' if total > 1 }} « {{ actif.nom }} » parmi les {{ type.nom_pluriel|lower }} de Weball{% if elements %} : {{ elements[:4]|map(attribute='titre')|join(', ') }}{{ '…' if total > 4 }}{% endif %}.{% else %}{{ type.description }} {{ total }} fiche{{ 's' if total > 1 }}{% if elements %}, dont {{ elements[:4]|map(attribute='titre')|join(', ') }}{% endif %}.{% endif %}{% endblock %}
+{% block robots %}{% if q or tri != 'nom' or not total %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
+{% block liens_tete %}{% set base_url = '?' ~ (('genre' if actif.kind == 'genre' else 'categorie') ~ '=' ~ actif.slug ~ '&' if actif else '') %}{% if page > 1 %}<link rel="prev" href="{{ base_url }}page={{ page - 1 }}">{% endif %}{% if page < pages %}<link rel="next" href="{{ base_url }}page={{ page + 1 }}">{% endif %}{% endblock %}
+{% block jsonld %}{% for bloc in jsonld %}<script type="application/ld+json">{{ bloc|tojson_ld|safe }}</script>{% endfor %}{% endblock %}
 {% block contenu %}
 <div class="page" style="--c: {{ groupe.couleur }}">
   <nav class="ariane" aria-label="Fil d'Ariane"><a href="/">Weball</a><a href="/{{ groupe.slug }}">{{ groupe.nom }}</a>{% if actif %}<a href="/{{ groupe.slug }}/{{ type.slug }}">{{ type.nom_pluriel }}</a><span>{{ actif.nom }}</span>{% else %}<span>{{ type.nom_pluriel }}</span>{% endif %}</nav>

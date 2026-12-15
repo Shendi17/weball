@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block jsonld %}<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "WebSite", "name": "Weball", "url": SITE_URL ~ "/", "potentialAction": {"@type": "SearchAction", "target": SITE_URL ~ "/recherche?q={q}", "query-input": "required name=q"}}|tojson_ld|safe }}</script>{% endblock %}
+{% block jsonld %}<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "WebSite", "name": "Weball", "url": SITE_URL ~ "/", "potentialAction": {"@type": "SearchAction", "target": SITE_URL ~ "/recherche?q={q}", "query-input": "required name=q"}, "publisher": {"@type": "Organization", "name": "WebAllOne", "url": "https://weballone.com", "logo": SITE_URL ~ "/static/decagramme.svg"}}|tojson_ld|safe }}</script>{% endblock %}
 {% block contenu %}
 <section class="hero">
-  <img class="hero-symbole" src="/static/decagramme.svg" alt="" width="120" height="120">
+  <img class="hero-symbole" src="{{ statique('decagramme.svg') }}" alt="" width="120" height="120">
   <p class="surtitre">L'annuaire de l'écosystème WebAllOne</p>
   <h1>Tout le Web, <em>répertorié</em>.</h1>
   <p class="chapo">Personnes, institutions, outils, savoirs, offres et projets : tout ce qui existe, classé dans une seule matrice de 5 groupes et 25 types.</p>

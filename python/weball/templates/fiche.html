@@ -51,17 +51,17 @@
   {%- elif s.rendu == 'direction' %}
   <ul class="direction">{% for it in s.valeur %}{% if it is mapping %}<li><strong>{{ it.get('nom') }}</strong><span>{{ it.get('poste') or it.get('role') or it.get('fonction') or '' }}</span></li>{% else %}<li><strong>{{ it }}</strong></li>{% endif %}{% endfor %}</ul>
   {%- elif s.rendu == 'liens' %}
-  <ul class="liens">{% for it in s.items %}<li>{% if it.url %}<a href="{{ it.url }}" rel="nofollow noopener" target="_blank">{{ it.titre or it.url|domaine }}</a> <span class="detail-inline">{{ it.url|domaine }}</span>{% else %}{{ it.titre or it.texte }}{% endif %}</li>{% endfor %}</ul>
+  <ul class="liens">{% for it in s.items %}<li>{% if it.url %}<a class="lien-carte" href="{{ it.url }}" rel="nofollow noopener" target="_blank"><span>{{ it.titre or it.url|domaine }}</span><small>{{ it.url|domaine }}</small><span class="fleche" aria-hidden="true">↗</span></a>{% else %}{{ it.titre or it.texte }}{% endif %}</li>{% endfor %}</ul>
   {%- elif s.rendu == 'tableau' %}
   <ul class="tableau">{% for it in s.items %}<li>{% if it.annee %}<span class="quand">{{ it.annee }}</span>{% endif %}<div>{{ titre_item(it) }}{% if it.texte %}<span class="detail">{{ it.texte }}</span>{% endif %}{% if it.meta %}<span class="detail">{{ it.meta|join(' · ') }}</span>{% endif %}</div></li>{% endfor %}</ul>
   {%- else %}{{ valeur(s.valeur) }}{% endif %}
   {% for titre, texte in s.complement %}<h3>{{ titre }}</h3>{{ paragraphes(texte) }}{% endfor %}
 </section>
 {%- endmacro %}
-{% block title %}{{ el.titre }}{{ ' (' ~ el.sous_titre ~ ')' if el.sous_titre }} · {{ type.nom }} · Weball{% endblock %}
-{% block description %}{{ (el.donnees.get('resume') or el.description or type.description)|striptags|truncate(155, killwords=False, end='…') }}{% endblock %}
+{% block title %}{{ seo.titre }} | Weball{% endblock %}
+{% block description %}{{ seo.description }}{% endblock %}
 {% block og_type %}{{ 'profile' if type.slug == 'personnalite' else 'article' }}{% endblock %}
-{% block og_image %}{% if el.image %}<meta property="og:image" content="{{ el.image|img if el.image.startswith('http') else SITE_URL ~ el.image }}">{% endif %}{% endblock %}
+{% block og_image %}{% if el.image %}<meta property="og:image" content="{{ el.image|img if el.image.startswith('http') else SITE_URL ~ el.image }}"><meta property="og:image:alt" content="{{ el.titre }}">{% endif %}{% endblock %}
 {% block jsonld %}{% for bloc in jsonld %}<script type="application/ld+json">{{ bloc|tojson_ld|safe }}</script>{% endfor %}{% endblock %}
 {% block contenu %}
 <script>
@@ -78,8 +78,8 @@ function sansImage(img) {
 <div class="page" style="--c: {{ groupe.couleur }}">
   <nav class="ariane" aria-label="Fil d'Ariane"><a href="/">Weball</a><a href="/{{ groupe.slug }}">{{ groupe.nom }}</a><a href="/{{ groupe.slug }}/{{ type.slug }}">{{ type.nom_pluriel }}</a><span>{{ el.titre }}</span></nav>
   <article class="fiche">
-    <header class="fiche-tete {{ 'avec-logo' if type.slug != 'personnalite' }}">
-      {% if el.image %}<img class="fiche-image" src="{{ el.image|img }}" alt="{{ el.titre }}" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
+    <header class="fiche-tete {{ 'sans-image' if not el.image }}">
+      {% if el.image %}<figure class="fiche-visuel {{ 'est-logo' if el.image is logo }}"><img class="fiche-image" src="{{ el.image|img }}" alt="{{ ('Logo de ' if el.image is logo else 'Portrait de ' if type.slug == 'personnalite' else '') ~ el.titre }}" width="330" height="380" fetchpriority="high" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"></figure>{% endif %}
       <div>
         <p class="surtitre">{{ type.nom }}{% if vue.statut %} <span class="statut statut-{{ el.donnees.get('statut') }}">{{ vue.statut }}</span>{% endif %}</p>
         <h1>{{ el.titre }}</h1>
@@ -88,7 +88,7 @@ function sansImage(img) {
         {% if vue.faits %}
         <dl class="faits-cles">{% for lib, v, note in vue.faits %}<div><dt>{{ lib }}</dt><dd>{{ v }}{% if note %} <small>({{ note }})</small>{% endif %}</dd></div>{% endfor %}</dl>
         {% endif %}
-        {% if vue.boutons %}<p class="boutons">{% for nom, url in vue.boutons[:4] %}<a class="bouton {{ 'principal' if loop.first }}" href="{{ url }}" rel="nofollow noopener" target="_blank">{{ nom }}</a>{% endfor %}</p>{% endif %}
+        {% if vue.boutons %}<p class="boutons">{% for nom, url in vue.boutons[:4] %}<a class="bouton {{ 'principal' if loop.first }}" href="{{ url }}" rel="nofollow noopener" target="_blank">{{ nom }} <span aria-hidden="true">↗</span></a>{% endfor %}</p>{% endif %}
       </div>
     </header>
     {% if sommaire|length > 2 %}
@@ -126,7 +126,7 @@ function sansImage(img) {
         {% if vue.boutons %}
         <section class="encadre">
           <h2>Sur le Web</h2>
-          <ul class="liens-web">{% for nom, url in vue.boutons %}<li><a href="{{ url }}" rel="nofollow noopener" target="_blank">{{ nom }}</a><small>{{ url|domaine }}</small></li>{% endfor %}</ul>
+          <ul class="liens-web">{% for nom, url in vue.boutons %}<li><a href="{{ url }}" rel="nofollow noopener" target="_blank"><span>{{ nom }}</span><small>{{ url|domaine }}</small><span class="fleche" aria-hidden="true">↗</span></a></li>{% endfor %}</ul>
         </section>
         {% endif %}
         <section class="encadre">

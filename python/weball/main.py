@@ -1,9 +1,12 @@
 """Application Weball : l'annuaire de l'écosystème WAO (FastAPI + Jinja2 rendu côté serveur)."""
+from dataclasses import replace
+from hashlib import sha1
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 import json
 import os
+import re
 
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -13,12 +16,17 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import ines
 from .catalogue import OUTILS
-from .fiches import image_url, libelle, liens_reseaux, vue_fiche
+from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
 from .db import Element, Terme, element_terme, make_session_factory
 
 ICI = Path(__file__).parent
 # Noms, descriptions et couleurs lus dans l'arborescence INES au démarrage (catalogue local sinon).
-GROUPES = ines.charger_groupes()
+def _nom_lisible(nom: str) -> str:
+    """INES écrit les groupes en capitales (« CLASSEUR ») : on les affiche en minuscules accentuées."""
+    return nom.capitalize() if nom.isupper() else nom
+
+
+GROUPES = tuple(replace(g, nom=_nom_lisible(g.nom)) for g in ines.charger_groupes())
 GROUPES_PAR_SLUG = {g.slug: g for g in GROUPES}
 TYPES_PAR_SLUG = {t.slug: (g, t) for g in GROUPES for t in g.types}
 
@@ -40,6 +48,11 @@ for dossier in ("photos", "logos"):
         app.mount(f"/{dossier}", StaticFiles(directory=PUBLIC / dossier), name=dossier)
 templates = Jinja2Templates(directory=ICI / "templates")
 templates.env.globals.update(GROUPES=GROUPES, OUTILS=OUTILS)
+# Les fichiers statiques sont mis en cache 30 jours : l'empreinte du contenu dans l'URL force
+# le navigateur à reprendre la nouvelle feuille de style après chaque mise en ligne.
+_EMPREINTES = {f.name: sha1(f.read_bytes()).hexdigest()[:10] for f in (ICI / "static").iterdir() if f.is_file()}
+templates.env.globals["statique"] = lambda nom: f"/static/{nom}?v={_EMPREINTES.get(nom, '0')}"
+templates.env.tests["logo"] = lambda u: bool(u) and (u.lower().split("?")[0].endswith(".svg") or "logo" in u.lower())
 
 engine, SessionLocal = make_session_factory()
 
@@ -68,19 +81,6 @@ def canonique(request: Request) -> str:
 
 
 templates.env.globals.update(url_fiche=url_fiche, canonique=canonique, SITE_URL=SITE_URL)
-MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
-        "octobre", "novembre", "décembre")
-
-
-def date_fr(v):
-    """2024-03-09 → 9 mars 2024 ; laisse le reste intact."""
-    if isinstance(v, str) and len(v) == 10 and v[4] == v[7] == "-" and v[:4].isdigit():
-        a, m, j = v.split("-")
-        if 1 <= int(m) <= 12 and int(j):
-            return f"{int(j)} {MOIS[int(m) - 1]} {int(a)}"
-    return v
-
-
 templates.env.globals["libelle"] = libelle
 templates.env.tests["images"] = lambda v: all(
     isinstance(x, str) and x.startswith("http") and x.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "webp", "gif", "svg")
@@ -191,7 +191,23 @@ def liste(request: Request, groupe_slug: str, type_slug: str, genre: str = "", c
         "groupe": groupe, "type": type_el, "genres": genres, "actif": actif, "elements": elements,
         "total": total, "page": page, "pages": max(1, -(-total // PAR_PAGE)), "tri": tri, "q": q,
         "par_terme": par_terme, "total_type": _comptes(db).get(type_slug, 0),
+        "jsonld": jsonld_liste(request, groupe, type_el, actif, elements, total),
     })
+
+
+def jsonld_liste(request: Request, groupe, type_el, actif, elements, total) -> list[dict]:
+    """Page de collection : liste des fiches affichées et fil d'Ariane."""
+    url = canonique(request)
+    nom = f"{actif.nom} : {type_el.nom_pluriel}" if actif else type_el.nom_pluriel
+    chemin = [("Weball", "/"), (groupe.nom, f"/{groupe.slug}"), (type_el.nom_pluriel, f"/{groupe.slug}/{type_el.slug}")]
+    page = {"@context": "https://schema.org", "@type": "CollectionPage", "@id": url, "url": url, "name": nom,
+            "description": type_el.description, "inLanguage": "fr",
+            "mainEntity": {"@type": "ItemList", "numberOfItems": total, "itemListElement": [
+                {"@type": "ListItem", "position": i, "url": f"{SITE_URL}{url_fiche(el)}", "name": el.titre}
+                for i, el in enumerate(elements, start=1)]}}
+    ariane = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": n, "item": f"{SITE_URL}{c}"} for i, (n, c) in enumerate(chemin, start=1)]}
+    return [page, ariane]
 
 
 TRIS = {"nom": (Element.titre,), "recent": (Element.cree_le.desc(), Element.id.desc())}
@@ -208,8 +224,40 @@ def fiche(request: Request, groupe_slug: str, type_slug: str, slug: str, db: Ses
         raise HTTPException(404)
     groupe, type_el = found
     return templates.TemplateResponse(request, "fiche.html", {
-        "groupe": groupe, "type": type_el, "el": el, "vue": vue_fiche(type_slug, el.donnees),
-        "voisins": voisins(db, el), "jsonld": jsonld_fiche(el, groupe, type_el)})
+        "groupe": groupe, "type": type_el, "el": el, "vue": vue_fiche(type_slug, el.donnees, el.sous_titre),
+        "voisins": voisins(db, el), "jsonld": jsonld_fiche(el, groupe, type_el), "seo": seo_fiche(el, type_el)})
+
+
+def _coupe(texte: str, n: int) -> str:
+    texte = " ".join((texte or "").split())
+    return texte if len(texte) <= n else texte[:n - 1].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
+
+
+def seo_fiche(el: Element, type_el) -> dict:
+    """Titre (≈ 60 caractères) et description (≈ 155) écrits pour les résultats de recherche."""
+    d = el.donnees or {}
+    qualite = el.sous_titre or next((t.nom for t in el.termes if t.kind == "categorie"), None) \
+        or next((t.nom for t in el.termes), None)
+    suffixe = {"personnalite": "biographie, dates, œuvres", "autorite": "coordonnées, dirigeants, chiffres clés"
+               }.get(el.type_slug, type_el.nom.lower())
+    titre = f"{el.titre} ({qualite}) : {suffixe}" if qualite else f"{el.titre} : {suffixe}"
+    if len(titre) > 62:
+        titre = f"{el.titre} : {suffixe}" if len(f"{el.titre} : {suffixe}") <= 62 else el.titre
+    faits = []
+    if el.type_slug == "personnalite":
+        if d.get("date_naissance"):
+            faits.append(f"naissance : {date_fr(d['date_naissance'])}" + (f" à {d['lieu_naissance']}" if d.get("lieu_naissance") else ""))
+        if d.get("date_deces"):
+            faits.append(f"décès : {date_fr(d['date_deces'])}" + (f" à {d['lieu_deces']}" if d.get("lieu_deces") else ""))
+    else:
+        lieu = ", ".join(str(d[k]) for k in ("ville", "pays") if d.get(k))
+        if lieu:
+            faits.append(lieu)
+        if d.get("dirigeant"):
+            faits.append(f"dirigeant : {d['dirigeant']}")
+    tete = f"{el.titre}" + (f", {el.sous_titre.lower()}" if el.sous_titre else "") + (f" ({', '.join(faits)})" if faits else "") + ". "
+    texte = d.get("resume") or el.description or type_el.description
+    return {"titre": titre, "description": _coupe(tete + (texte or ""), 158)}
 
 
 def voisins(db: Session, el: Element, n: int = 6) -> tuple:
@@ -238,7 +286,9 @@ def jsonld_fiche(el: Element, groupe, type_el) -> list[dict]:
     d = el.donnees or {}
     url = f"{SITE_URL}{url_fiche(el)}"
     chose = {"@context": "https://schema.org", "@type": SCHEMA_TYPES.get(el.type_slug, "Thing"),
-             "@id": url, "url": url, "name": el.titre}
+             "@id": url, "url": url, "name": el.titre, "mainEntityOfPage": url,
+             "dateModified": el.modifie_le.date().isoformat() if el.modifie_le else None}
+    chose = {k: v for k, v in chose.items() if v}
     if el.description:
         chose["description"] = el.description[:500]
     if el.image:
@@ -247,10 +297,13 @@ def jsonld_fiche(el: Element, groupe, type_el) -> list[dict]:
     if liens:
         chose["sameAs"] = liens
     if el.type_slug == "personnalite":
-        for cle, prop in (("date_naissance", "birthDate"), ("date_deces", "deathDate"),
-                          ("lieu_naissance", "birthPlace"), ("lieu_deces", "deathPlace"),
-                          ("nationalite", "nationality"), ("profession", "jobTitle"),
-                          ("distinctions", "award")):
+        for cle, prop in (("date_naissance", "birthDate"), ("date_deces", "deathDate")):
+            if isinstance(d.get(cle), str) and re.fullmatch(r"\d{4}(-\d{2}){0,2}", d[cle]):
+                chose[prop] = d[cle]  # ISO 8601 seulement (pas « 44 av. J.-C. »)
+        for cle, prop in (("lieu_naissance", "birthPlace"), ("lieu_deces", "deathPlace")):
+            if isinstance(d.get(cle), str) and d[cle]:
+                chose[prop] = {"@type": "Place", "name": d[cle]}
+        for cle, prop in (("nationalite", "nationality"), ("profession", "jobTitle"), ("distinctions", "award")):
             if isinstance(d.get(cle), str) and d[cle]:
                 chose[prop] = d[cle]
     else:

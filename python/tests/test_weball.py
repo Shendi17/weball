@@ -166,3 +166,31 @@ def test_fiche_et_liste_enrichies():
     liste = client.get("/classeur/personnalite?q=frida&tri=recent").text
     assert "Frida Kahlo" in liste and "2 résultats" in liste and "Peintre mexicaine" in liste
     assert "Aucune fiche ne correspond" in client.get("/classeur/personnalite?q=zzz").text
+
+
+def test_donnees_douteuses_et_wikidata():
+    from tools.completer_wikidata import date_wikidata
+    from weball.fiches import date_fr, vue_fiche
+    assert date_wikidata({"time": "+1912-06-23T00:00:00Z", "precision": 11}) == "1912-06-23"
+    assert date_wikidata({"time": "+1162-00-00T00:00:00Z", "precision": 9}) == "1162"
+    assert date_wikidata({"time": "-0100-07-12T00:00:00Z", "precision": 11}) == "100 av. J.-C."
+    assert date_fr("1972-05") == "mai 1972"
+    # Né il y a plus de 110 ans sans date de décès : ni « Vivant » ni âge absurde
+    vue = vue_fiche("personnalite", {"date_naissance": "1912-06-23", "statut": "vivant"})
+    assert vue.statut is None and vue.faits[0] == ("Naissance", "23 juin 1912", None)
+    vue = vue_fiche("personnalite", {"date_naissance": "100 av. J.-C.", "date_deces": "44 av. J.-C."})
+    assert ("Décès", "44 av. J.-C.", "à environ 56 ans") in vue.faits
+    # Le secteur déjà affiché en sous-titre n'est pas répété
+    vue = vue_fiche("autorite", {"secteur": "banque", "ville": "Paris"}, "banque")
+    assert [f[0] for f in vue.faits] == ["Siège"]
+
+
+def test_seo_pages():
+    client, _ = _client()
+    fiche = client.get("/classeur/personnalite/frida-kahlo").text
+    assert "biographie, dates, œuvres | Weball</title>" in fiche
+    assert '"mainEntityOfPage"' in fiche and "/static/weball.css?v=" in fiche
+    liste = client.get("/classeur/personnalite").text
+    assert '"CollectionPage"' in liste and '"ItemList"' in liste and "noindex" not in liste
+    assert "noindex" in client.get("/classeur/personnalite?q=frida").text
+    assert "noindex" in client.get("/recherche?q=frida").text

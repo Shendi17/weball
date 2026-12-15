@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}{{ groupe.nom }} : {{ groupe.types|map(attribute='nom_pluriel')|join(', ') }} · Weball{% endblock %}
+{% block title %}{{ groupe.nom }} : {{ groupe.types|map(attribute='nom_pluriel')|join(', ')|lower }} | Weball{% endblock %}
+{% block jsonld %}<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Weball", "item": SITE_URL ~ "/"}, {"@type": "ListItem", "position": 2, "name": groupe.nom, "item": SITE_URL ~ "/" ~ groupe.slug}]}|tojson_ld|safe }}</script>{% endblock %}
 {% block description %}{{ groupe.description }}{% endblock %}
 {% block contenu %}
 <div class="page" style="--c: {{ groupe.couleur }}">
