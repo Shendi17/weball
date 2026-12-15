@@ -23,6 +23,12 @@ Le site PHP à la racine du dépôt reste en place jusqu'à la bascule.
 - `tools/import_mysql_dump.py` : importe un export mysqldump de l'ancienne base `weballone`
   sans serveur MySQL. Les tables de comptes (`users`, `user_services`) sont ignorées et les
   coordonnées des personnes (e-mail, téléphone) ne sont jamais publiées.
+- `weball/membres.py` : connexion des membres avec leur compte WAO (« Se connecter avec INES », comme
+  DIGITA et MultiProShop) et session signée. Weball ne garde aucun compte. Un membre connecté propose
+  une fiche (`/proposer`) ou une correction (lien « Proposer une correction » sur chaque fiche) et suit
+  ses envois sur `/mes-propositions`. Les modérateurs (identifiants INES dans `WEBALL_MODERATEURS`)
+  acceptent ou refusent sur `/moderation` ; accepter publie la fiche ou applique la correction. Le nom
+  et l'e-mail du membre restent dans la table `proposition` et ne s'affichent qu'aux modérateurs.
 
 ## Lancer en local
 
@@ -70,4 +76,10 @@ Tests : `pytest -q`
    `docker exec weball-web python -m tools.classer_fiches` une fois le conteneur lancé.
 3. Conteneur : `docker compose -p weball -f python/deploy/docker-compose.yml --env-file python/deploy/.env up -d --build`.
 4. DNS, certificat et vhost : suivre l'en-tête de `python/deploy/nginx-weball.conf`.
-5. Vérifier `https://weball.weballone.com/` puis `/sitemap.xml`, et déclarer le sitemap dans Google Search Console.
+5. Connexion des membres : déclarer Weball comme site client d'INES, le secret allant directement dans le `.env`
+   sans s'afficher :
+   `docker exec ines-backend python scripts/oidc_client.py weball "Weball" https://weball.weballone.com/auth/ines/callback --logout https://weball.weballone.com/`
+   puis ajouter au `.env` `INES_OIDC_CLIENT_ID=weball`, `INES_OIDC_CLIENT_SECRET=…`, `WEBALL_SECRET=` (au moins
+   32 caractères aléatoires, pour signer les sessions) et `WEBALL_MODERATEURS=` (identifiants INES séparés par
+   des virgules). Sans ces variables, il n'y a pas de connexion et `/connexion` répond 503.
+6. Vérifier `https://weball.weballone.com/` puis `/sitemap.xml`, et déclarer le sitemap dans Google Search Console.

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ {'mes': 'Mes propositions', 'erreur': 'Connexion', 'indisponible': 'Connexion'}[vue] }} · Weball{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block contenu %}
+<div class="page page-etroite">
+  {% if vue == 'mes' %}
+  <header class="tete-page" style="--c: var(--accent)">
+    <p class="surtitre">Contribuer</p>
+    <h1>Mes propositions</h1>
+    {% if merci %}<p class="chapo">Merci ! Votre proposition est enregistrée : elle sera publiée après relecture.</p>{% endif %}
+  </header>
+  <p class="boutons"><a class="bouton principal" href="/proposer">Proposer une fiche</a> <a class="bouton" href="/deconnexion">Se déconnecter</a></p>
+  {% if props %}
+  <ul class="propositions">{% for p in props %}
+    <li><strong>{{ p.titre }}</strong> <span class="statut statut-{{ p.statut }}">{{ {'en_attente': 'En attente', 'acceptee': 'Publiée', 'refusee': 'Refusée'}[p.statut] }}</span>
+      <small>{{ 'Correction' if p.element_id and (p.element_id in elements and elements[p.element_id].source_table != 'proposition') else 'Nouvelle fiche' }} · {{ p.cree_le.strftime('%d/%m/%Y') }}</small>
+      {% if p.statut == 'acceptee' and p.element_id in elements %} · <a href="{{ url_fiche(elements[p.element_id]) }}">Voir la fiche</a>{% endif %}
+      {% if p.note_moderation %}<p class="note">{{ p.note_moderation }}</p>{% endif %}</li>
+  {% endfor %}</ul>
+  {% else %}<div class="vide-message"><p>Aucune proposition pour l'instant.</p></div>{% endif %}
+  {% else %}
+  <header class="tete-page" style="--c: var(--accent)"><p class="surtitre">Compte WAO</p><h1>Connexion</h1></header>
+  <div class="vide-message"><p>{{ erreur if vue == 'erreur' else "La connexion avec un compte WAO n'est pas encore ouverte sur Weball." }}</p>
+    {% if vue == 'erreur' %}<p><a class="bouton" href="/connexion">Réessayer</a></p>{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}

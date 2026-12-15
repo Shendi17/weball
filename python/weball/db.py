@@ -84,6 +84,30 @@ class Element(Base):
     termes: Mapped[list[Terme]] = relationship(secondary=element_terme, order_by=Terme.ordre)
 
 
+class Proposition(Base):
+    """Fiche proposée (ou correction signalée) par un membre WAO, publiée après validation."""
+    __tablename__ = "proposition"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    type_slug: Mapped[str] = mapped_column(String(50), index=True)
+    categorie_slug: Mapped[str | None] = mapped_column(String(120))
+    element_id: Mapped[int | None] = mapped_column(ForeignKey("element.id", ondelete="SET NULL"))  # correction ou fiche créée
+    titre: Mapped[str] = mapped_column(String(300))
+    sous_titre: Mapped[str | None] = mapped_column(String(300))
+    description: Mapped[str] = mapped_column(Text)
+    image: Mapped[str | None] = mapped_column(String(500))
+    site_web: Mapped[str | None] = mapped_column(String(500))
+    wikipedia_url: Mapped[str | None] = mapped_column(String(500))
+    # Identité INES du membre : jamais affichée publiquement.
+    auteur_sub: Mapped[str] = mapped_column(String(64), index=True)
+    auteur_email: Mapped[str] = mapped_column(String(320))
+    auteur_nom: Mapped[str | None] = mapped_column(String(200))
+    statut: Mapped[str] = mapped_column(String(20), default="en_attente", index=True)  # en_attente | acceptee | refusee
+    note_moderation: Mapped[str | None] = mapped_column(Text)
+    cree_le: Mapped[datetime] = mapped_column(DateTime, default=_maintenant)
+    traite_le: Mapped[datetime | None] = mapped_column(DateTime)
+
+
 def make_session_factory(url: str = DATABASE_URL):
     engine = create_engine(url, future=True)
     return engine, sessionmaker(engine, expire_on_commit=False)

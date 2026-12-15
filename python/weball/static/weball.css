@@ -303,3 +303,25 @@ html { scroll-behavior: smooth; }
 .rubriques a:hover { border-color: var(--c); }
 .rubriques a.vide { opacity: .55; }
 .rubriques .rubrique-haut { border-style: dashed; color: var(--doux); }
+
+/* Contribuer : formulaires des membres et modération */
+.page-etroite { max-width: 46rem; }
+.formulaire { display: grid; gap: 1rem; }
+.formulaire label { display: grid; gap: .35rem; font-weight: 600; }
+.formulaire small { font-weight: 400; color: var(--doux); }
+.formulaire input, .formulaire select, .formulaire textarea { font: 1rem var(--sans); padding: .6rem .75rem; border: 1.5px solid var(--ligne);
+  border-radius: 10px; background: var(--carte); color: var(--encre); width: 100%; box-sizing: border-box; }
+.formulaire input:focus, .formulaire select:focus, .formulaire textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.formulaire button { cursor: pointer; font: inherit; font-weight: 600; }
+.formulaire.en-ligne { grid-template-columns: 1fr auto auto; align-items: center; }
+@media (max-width: 600px) { .formulaire.en-ligne { grid-template-columns: 1fr; } }
+.alerte { background: #fdecea; border: 1.5px solid #e5a29a; border-radius: var(--rayon); padding: .5rem 1rem; margin-bottom: 1rem; }
+.propositions { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.propositions li, .proposition { background: var(--carte); border: 1.5px solid var(--ligne); border-radius: var(--rayon); padding: 1rem 1.2rem; }
+.proposition { margin-bottom: 1rem; }
+.proposition h2 { margin: .2rem 0 .5rem; }
+.statut { font-size: .8rem; font-weight: 700; padding: .1rem .55rem; border-radius: 999px; background: var(--ligne); }
+.statut-acceptee { background: #d3f0dc; } .statut-refusee { background: #f6d6d2; }
+.note { margin: .5rem 0 0; color: var(--doux); font-style: italic; }
+.pied-contribuer { margin: 0 0 1rem; }
+.pied-contribuer a { margin-right: 1rem; }

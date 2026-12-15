@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Corriger « ' ~ el.titre ~ ' »' if el else 'Proposer une fiche' }} · Weball{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block contenu %}
+<div class="page page-etroite">
+  <header class="tete-page" style="--c: var(--accent)">
+    <p class="surtitre">Contribuer</p>
+    <h1>{{ 'Corriger « ' ~ el.titre ~ ' »' if el else 'Proposer une fiche' }}</h1>
+    <p class="chapo">Votre proposition sera relue par l'équipe Weball avant d'être publiée. Votre nom et votre adresse ne sont jamais affichés.</p>
+  </header>
+  {% if erreurs %}<div class="alerte" role="alert"><ul>{% for e in erreurs %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+  <form class="formulaire" method="post" action="/proposer">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="fiche" value="{{ v.fiche or '' }}">
+    {% if not el %}
+    <label>Type de fiche
+      <select name="type" id="choix-type" required>
+        <option value="">Choisir…</option>
+        {% for g, types in choix %}<optgroup label="{{ g.nom }}">{% for t, cats in types %}<option value="{{ t.slug }}" {{ 'selected' if v.type == t.slug }}>{{ t.nom }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <label>Catégorie <small>(facultatif)</small>
+      <select name="categorie" id="choix-categorie">
+        <option value="">Je ne sais pas</option>
+        {% for g, types in choix %}{% for t, cats in types if cats %}<optgroup label="{{ t.nom }}" data-type="{{ t.slug }}">{% for slug, nom in cats %}<option value="{{ slug }}" {{ 'selected' if v.categorie == slug and v.type == t.slug }}>{{ nom }}</option>{% endfor %}</optgroup>{% endfor %}{% endfor %}
+      </select>
+    </label>
+    <label>Nom <input name="titre" required minlength="2" maxlength="300" value="{{ v.titre or '' }}"></label>
+    <label>Sous-titre <small>(facultatif : métier, statut, lieu…)</small> <input name="sous_titre" maxlength="300" value="{{ v.sous_titre or '' }}"></label>
+    <label>Présentation <small>(au moins 30 caractères ; une ligne vide sépare les paragraphes)</small>
+      <textarea name="description" required minlength="30" maxlength="8000" rows="9">{{ v.description or '' }}</textarea></label>
+    <label>Adresse d'une image <small>(facultatif, https://…)</small> <input name="image" type="url" maxlength="500" value="{{ v.image or '' }}"></label>
+    <label>Site officiel <small>(facultatif)</small> <input name="site_web" type="url" maxlength="500" value="{{ v.site_web or '' }}"></label>
+    <label>Page Wikipédia <small>(facultatif)</small> <input name="wikipedia_url" type="url" maxlength="500" value="{{ v.wikipedia_url or '' }}"></label>
+    <p><button class="bouton principal" type="submit">Envoyer pour validation</button></p>
+  </form>
+</div>
+<script>
+// Catégories du type choisi seulement (sans JavaScript, toutes restent proposées).
+(() => { const t = document.getElementById('choix-type'), c = document.getElementById('choix-categorie');
+  const fige = {{ (v.type or '')|tojson }};
+  const maj = () => { const type = t ? t.value : fige;
+    c.querySelectorAll('optgroup').forEach(g => { g.hidden = g.disabled = g.dataset.type !== type; });
+    if (c.selectedOptions[0]?.parentElement.disabled) c.value = ''; };
+  t?.addEventListener('change', maj); maj(); })();
+</script>
+{% endblock %}

@@ -50,6 +50,7 @@
     </section>
     {% endfor %}
   </div>
+  <p class="pied-contribuer"><a href="/proposer">Proposer une fiche</a>{% if membre_de(request) %}<a href="/mes-propositions">Mes propositions</a>{% endif %}</p>
   <p><img src="{{ statique('decagramme.svg') }}" alt="" width="18" height="18"> Weball, unité de connaissance de l'écosystème WebAllOne. <em>La qualité est essentielle.</em></p>
 </footer>
 </body>
