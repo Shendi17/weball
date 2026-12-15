@@ -1,17 +1,26 @@
 {% extends "base.html" %}
-{% block title %}{{ actif.nom ~ ' : ' ~ type.nom_pluriel|lower if actif else type.nom_pluriel ~ ' : annuaire ' ~ groupe.nom|lower }}{{ ' (page ' ~ page ~ ')' if page > 1 }} | Weball{% endblock %}
-{% block description %}{% if actif %}{{ total }} fiche{{ 's' if total > 1 }} « {{ actif.nom }} » parmi les {{ type.nom_pluriel|lower }} de Weball{% if elements %} : {{ elements[:4]|map(attribute='titre')|join(', ') }}{{ '…' if total > 4 }}{% endif %}.{% else %}{{ type.description }} {{ total }} fiche{{ 's' if total > 1 }}{% if elements %}, dont {{ elements[:4]|map(attribute='titre')|join(', ') }}{% endif %}.{% endif %}{% endblock %}
+{% set rubrique = chemin[-1] if chemin else None %}
+{% block title %}{% if chemin %}{{ chemin[-1].nom }} : {{ type.nom_pluriel|lower }}{% else %}{{ actif.nom ~ ' : ' ~ type.nom_pluriel|lower if actif else type.nom_pluriel ~ ' : annuaire ' ~ groupe.nom|lower }}{% endif %}{{ ' (page ' ~ page ~ ')' if page > 1 }} | Weball{% endblock %}
+{% block description %}{% if chemin %}{{ type.nom_pluriel }}, catégorie « {{ chemin|map(attribute='nom')|join(' › ') }} » : {{ total }} fiche{{ 's' if total > 1 }} dans Weball{% if elements %}, dont {{ elements[:4]|map(attribute='titre')|join(', ') }}{% endif %}.{% elif actif %}{{ total }} fiche{{ 's' if total > 1 }} « {{ actif.nom }} » parmi les {{ type.nom_pluriel|lower }} de Weball{% if elements %} : {{ elements[:4]|map(attribute='titre')|join(', ') }}{{ '…' if total > 4 }}{% endif %}.{% else %}{{ type.description }} {{ total }} fiche{{ 's' if total > 1 }}{% if elements %}, dont {{ elements[:4]|map(attribute='titre')|join(', ') }}{% endif %}.{% endif %}{% endblock %}
 {% block robots %}{% if q or tri != 'nom' or not total %}<meta name="robots" content="noindex, follow">{% endif %}{% endblock %}
 {% block liens_tete %}{% set base_url = '?' ~ (('genre' if actif.kind == 'genre' else 'categorie') ~ '=' ~ actif.slug ~ '&' if actif else '') %}{% if page > 1 %}<link rel="prev" href="{{ base_url }}page={{ page - 1 }}">{% endif %}{% if page < pages %}<link rel="next" href="{{ base_url }}page={{ page + 1 }}">{% endif %}{% endblock %}
 {% block jsonld %}{% for bloc in jsonld %}<script type="application/ld+json">{{ bloc|tojson_ld|safe }}</script>{% endfor %}{% endblock %}
 {% block contenu %}
 <div class="page" style="--c: {{ groupe.couleur }}">
-  <nav class="ariane" aria-label="Fil d'Ariane"><a href="/">Weball</a><a href="/{{ groupe.slug }}">{{ groupe.nom }}</a>{% if actif %}<a href="/{{ groupe.slug }}/{{ type.slug }}">{{ type.nom_pluriel }}</a><span>{{ actif.nom }}</span>{% else %}<span>{{ type.nom_pluriel }}</span>{% endif %}</nav>
+  {% set base = '/' ~ groupe.slug ~ '/' ~ type.slug %}
+  <nav class="ariane" aria-label="Fil d'Ariane"><a href="/">Weball</a><a href="/{{ groupe.slug }}">{{ groupe.nom }}</a>{% if chemin %}<a href="{{ base }}">{{ type.nom_pluriel }}</a>{% for c in chemin[:-1] %}<a href="{{ base }}/categorie/{{ c.slug }}">{{ c.nom }}</a>{% endfor %}<span>{{ chemin[-1].nom }}</span>{% elif actif %}<a href="/{{ groupe.slug }}/{{ type.slug }}">{{ type.nom_pluriel }}</a><span>{{ actif.nom }}</span>{% else %}<span>{{ type.nom_pluriel }}</span>{% endif %}</nav>
   <header class="tete-page">
     <p class="surtitre">{{ groupe.nom }}</p>
-    <h1>{{ actif.nom if actif else type.nom_pluriel }}</h1>
-    <p class="chapo">{{ type.description }} <span class="compteur">{{ total }} fiche{{ 's' if total > 1 }}</span></p>
+    <h1>{{ chemin[-1].nom if chemin else actif.nom if actif else type.nom_pluriel }}</h1>
+    <p class="chapo">{{ (chemin[-1].description if chemin and chemin[-1].description) or type.description }} <span class="compteur">{{ total }} fiche{{ 's' if total > 1 }}</span></p>
   </header>
+  {% set rubriques = chemin[-1].enfants if chemin else categories %}
+  {% if rubriques or chemin %}
+  <nav class="rubriques" aria-label="Catégories">
+    {% if chemin %}<a class="rubrique-haut" href="{{ base ~ ('/categorie/' ~ chemin[-2].slug if chemin|length > 1 else '') }}">↑ {{ chemin[-2].nom if chemin|length > 1 else 'Retour aux ' ~ type.nom_pluriel|lower }}</a>{% endif %}
+    {% for c in rubriques %}<a href="{{ base }}/categorie/{{ c.slug }}" class="{{ 'vide' if not par_categorie.get(c.slug) }}">{{ c.nom }} <small>{{ par_categorie.get(c.slug, 0) }}</small></a>{% endfor %}
+  </nav>
+  {% endif %}
   <div class="liste {{ 'sans-filtres' if not genres }}">
     {% if genres %}
     <aside class="filtres" aria-label="Affiner">
@@ -39,7 +48,7 @@
       {% if elements %}
       <div class="cartes">{% for el in elements %}{% include "_carte.html" %}{% endfor %}</div>
       {% else %}
-      {% if q %}<div class="vide-message"><p><strong>Aucune fiche ne correspond à « {{ q }} ».</strong></p></div>{% else %}<div class="vide-message"><p><strong>Aucune fiche pour l'instant.</strong></p><p>Ce type attend ses premières fiches. Elles arriveront avec l'enrichissement de l'annuaire.</p></div>{% endif %}
+      {% if q %}<div class="vide-message"><p><strong>Aucune fiche ne correspond à « {{ q }} ».</strong></p></div>{% else %}<div class="vide-message"><p><strong>Aucune fiche pour l'instant.</strong></p><p>{{ 'Cette catégorie' if chemin else 'Ce type' }} attend ses premières fiches. Elles arriveront avec l'enrichissement de l'annuaire.</p></div>{% endif %}
       {% endif %}
       {% if pages > 1 %}
       <nav class="pages" aria-label="Pages">{% for p in range(1, pages + 1) %}<a href="?{{ 'genre=' ~ request.query_params.genre ~ '&' if request.query_params.genre }}{{ 'categorie=' ~ request.query_params.categorie ~ '&' if request.query_params.categorie }}{{ 'q=' ~ q|urlencode ~ '&' if q }}{{ 'tri=' ~ tri ~ '&' if tri != 'nom' }}page={{ p }}" {% if p == page %}aria-current="page"{% endif %}>{{ p }}</a>{% endfor %}</nav>

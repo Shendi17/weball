@@ -1,0 +1,889 @@
+{
+ "personnalite": {
+  "octave_id": "ft-profil-pers-phy",
+  "categories": [
+   {
+    "slug": "citoyen",
+    "nom": "Citoyen",
+    "octave_id": "ft-profil-pers-phy-cit",
+    "enfants": []
+   },
+   {
+    "slug": "consommateur",
+    "nom": "Consommateur",
+    "octave_id": "ft-profil-pers-phy-cons",
+    "enfants": []
+   },
+   {
+    "slug": "professionnel",
+    "nom": "Professionnel",
+    "octave_id": "ft-profil-pers-phy-pro",
+    "enfants": []
+   },
+   {
+    "slug": "etudiant-apprenant",
+    "nom": "Étudiant / apprenant",
+    "octave_id": "ft-profil-pers-phy-etu",
+    "enfants": []
+   },
+   {
+    "slug": "patient-beneficiaire",
+    "nom": "Patient / bénéficiaire",
+    "octave_id": "ft-profil-pers-phy-pat",
+    "enfants": []
+   }
+  ]
+ },
+ "autorite": {
+  "octave_id": "ft-profil-pers-mor",
+  "categories": [
+   {
+    "slug": "entreprise",
+    "nom": "Entreprise",
+    "octave_id": "ft-profil-pers-mor-ent",
+    "enfants": []
+   },
+   {
+    "slug": "collectivite",
+    "nom": "Collectivité",
+    "octave_id": "ft-profil-pers-mor-col",
+    "enfants": []
+   },
+   {
+    "slug": "association",
+    "nom": "Association",
+    "octave_id": "ft-profil-pers-mor-ass",
+    "enfants": []
+   },
+   {
+    "slug": "etablissement-public",
+    "nom": "Établissement public",
+    "octave_id": "ft-profil-pers-mor-epu",
+    "enfants": []
+   },
+   {
+    "slug": "organisation-internationale",
+    "nom": "Organisation internationale",
+    "octave_id": "ft-profil-pers-mor-oi",
+    "enfants": []
+   }
+  ]
+ },
+ "annuaire": {
+  "octave_id": "ft-profil-rh",
+  "categories": [
+   {
+    "slug": "stagiaire-apprenti",
+    "nom": "Stagiaire / apprenti",
+    "octave_id": "ft-profil-rh-sta",
+    "enfants": []
+   },
+   {
+    "slug": "junior-debutant",
+    "nom": "Junior / débutant",
+    "octave_id": "ft-profil-rh-jun",
+    "enfants": []
+   },
+   {
+    "slug": "confirme-autonome",
+    "nom": "Confirmé / autonome",
+    "octave_id": "ft-profil-rh-conf",
+    "enfants": []
+   },
+   {
+    "slug": "senior-expert",
+    "nom": "Senior / expert",
+    "octave_id": "ft-profil-rh-sen",
+    "enfants": []
+   },
+   {
+    "slug": "lead-responsable",
+    "nom": "Lead / responsable",
+    "octave_id": "ft-profil-rh-lead",
+    "enfants": []
+   },
+   {
+    "slug": "manager-directeur",
+    "nom": "Manager / directeur",
+    "octave_id": "ft-profil-rh-man",
+    "enfants": []
+   },
+   {
+    "slug": "executif-c-level",
+    "nom": "Exécutif / C-level",
+    "octave_id": "ft-profil-rh-exec",
+    "enfants": []
+   }
+  ]
+ },
+ "entite": {
+  "octave_id": "ft-profil-etre",
+  "categories": [
+   {
+    "slug": "terrestre",
+    "nom": "Terrestre",
+    "octave_id": "ft-profil-etre-ter",
+    "enfants": []
+   },
+   {
+    "slug": "marin",
+    "nom": "Marin",
+    "octave_id": "ft-profil-etre-mar",
+    "enfants": []
+   },
+   {
+    "slug": "aerien",
+    "nom": "Aérien",
+    "octave_id": "ft-profil-etre-aer",
+    "enfants": []
+   },
+   {
+    "slug": "domestique",
+    "nom": "Domestique",
+    "octave_id": "ft-profil-etre-dom",
+    "enfants": []
+   },
+   {
+    "slug": "sauvage",
+    "nom": "Sauvage",
+    "octave_id": "ft-profil-etre-sau",
+    "enfants": []
+   }
+  ]
+ },
+ "localite": {
+  "octave_id": "ft-profil-lieu",
+  "categories": [
+   {
+    "slug": "espace-cosmique",
+    "nom": "Espace cosmique",
+    "octave_id": "ft-profil-lieu-cos",
+    "enfants": []
+   },
+   {
+    "slug": "constellation-geopolitique",
+    "nom": "Constellation géopolitique",
+    "octave_id": "ft-profil-lieu-geo",
+    "enfants": []
+   },
+   {
+    "slug": "territoire-terrestre",
+    "nom": "Territoire terrestre",
+    "octave_id": "ft-profil-lieu-ter",
+    "enfants": []
+   },
+   {
+    "slug": "territoire-marin",
+    "nom": "Territoire marin",
+    "octave_id": "ft-profil-lieu-mar",
+    "enfants": []
+   },
+   {
+    "slug": "espace-virtuel",
+    "nom": "Espace virtuel",
+    "octave_id": "ft-profil-lieu-vir",
+    "enfants": []
+   }
+  ]
+ },
+ "instrument": {
+  "octave_id": "ft-ressource-machine",
+  "categories": [
+   {
+    "slug": "logiciel",
+    "nom": "Logiciel",
+    "octave_id": "ft-ressource-machine-log",
+    "enfants": []
+   },
+   {
+    "slug": "distributeur",
+    "nom": "Distributeur",
+    "octave_id": "ft-ressource-machine-dist",
+    "enfants": []
+   },
+   {
+    "slug": "vehicule",
+    "nom": "Véhicule",
+    "octave_id": "ft-ressource-machine-veh",
+    "enfants": []
+   },
+   {
+    "slug": "materiel-industriel",
+    "nom": "Matériel industriel",
+    "octave_id": "ft-ressource-machine-ind",
+    "enfants": []
+   },
+   {
+    "slug": "equipement-specialise",
+    "nom": "Équipement spécialisé",
+    "octave_id": "ft-ressource-machine-spe",
+    "enfants": []
+   }
+  ]
+ },
+ "office": {
+  "octave_id": "ft-ressource-etab",
+  "categories": [
+   {
+    "slug": "usine-production",
+    "nom": "Usine / production",
+    "octave_id": "ft-ressource-etab-usine",
+    "enfants": []
+   },
+   {
+    "slug": "commerce",
+    "nom": "Commerce",
+    "octave_id": "ft-ressource-etab-com",
+    "enfants": []
+   },
+   {
+    "slug": "culture-loisirs",
+    "nom": "Culture / loisirs",
+    "octave_id": "ft-ressource-etab-cult",
+    "enfants": []
+   },
+   {
+    "slug": "hebergement-restauration",
+    "nom": "Hébergement / restauration",
+    "octave_id": "ft-ressource-etab-heb",
+    "enfants": []
+   },
+   {
+    "slug": "services-publics",
+    "nom": "Services publics",
+    "octave_id": "ft-ressource-etab-pub",
+    "enfants": []
+   }
+  ]
+ },
+ "plateforme": {
+  "octave_id": "ft-ressource-infra",
+  "categories": [
+   {
+    "slug": "numerique",
+    "nom": "Numérique",
+    "octave_id": "ft-ressource-infra-num",
+    "enfants": []
+   },
+   {
+    "slug": "energie",
+    "nom": "Énergie",
+    "octave_id": "ft-ressource-infra-ene",
+    "enfants": []
+   },
+   {
+    "slug": "transport",
+    "nom": "Transport",
+    "octave_id": "ft-ressource-infra-tra",
+    "enfants": []
+   },
+   {
+    "slug": "eau-assainissement",
+    "nom": "Eau / assainissement",
+    "octave_id": "ft-ressource-infra-eau",
+    "enfants": []
+   },
+   {
+    "slug": "industriel",
+    "nom": "Industriel",
+    "octave_id": "ft-ressource-infra-ind",
+    "enfants": []
+   }
+  ]
+ },
+ "banque": {
+  "octave_id": "ft-ressource-data",
+  "categories": [
+   {
+    "slug": "video",
+    "nom": "Vidéo",
+    "octave_id": "ft-ressource-data-vid",
+    "enfants": []
+   },
+   {
+    "slug": "audio",
+    "nom": "Audio",
+    "octave_id": "ft-ressource-data-aud",
+    "enfants": []
+   },
+   {
+    "slug": "image",
+    "nom": "Image",
+    "octave_id": "ft-ressource-data-img",
+    "enfants": []
+   },
+   {
+    "slug": "icone-graphisme",
+    "nom": "Icône / graphisme",
+    "octave_id": "ft-ressource-data-ico",
+    "enfants": []
+   },
+   {
+    "slug": "police-typographie",
+    "nom": "Police / typographie",
+    "octave_id": "ft-ressource-data-pol",
+    "enfants": []
+   }
+  ]
+ },
+ "reseau": {
+  "octave_id": "ft-ressource-comp",
+  "categories": [
+   {
+    "slug": "site-web",
+    "nom": "Site web",
+    "octave_id": "ft-ressource-comp-site",
+    "enfants": []
+   },
+   {
+    "slug": "blog",
+    "nom": "Blog",
+    "octave_id": "ft-ressource-comp-blog",
+    "enfants": []
+   },
+   {
+    "slug": "vlog",
+    "nom": "Vlog",
+    "octave_id": "ft-ressource-comp-vlog",
+    "enfants": []
+   },
+   {
+    "slug": "reseau-social",
+    "nom": "Réseau social",
+    "octave_id": "ft-ressource-comp-rs",
+    "enfants": []
+   },
+   {
+    "slug": "plateforme",
+    "nom": "Plateforme",
+    "octave_id": "ft-ressource-comp-plat",
+    "enfants": []
+   }
+  ]
+ },
+ "projet": {
+  "octave_id": "ft-action-vie-perso",
+  "categories": [
+   {
+    "slug": "organisation",
+    "nom": "Organisation",
+    "octave_id": "ft-action-vie-perso-org",
+    "enfants": []
+   },
+   {
+    "slug": "reservation",
+    "nom": "Réservation",
+    "octave_id": "ft-action-vie-perso-res",
+    "enfants": []
+   },
+   {
+    "slug": "communication",
+    "nom": "Communication",
+    "octave_id": "ft-action-vie-perso-com",
+    "enfants": []
+   },
+   {
+    "slug": "publication",
+    "nom": "Publication",
+    "octave_id": "ft-action-vie-perso-pub",
+    "enfants": []
+   },
+   {
+    "slug": "participation",
+    "nom": "Participation",
+    "octave_id": "ft-action-vie-perso-par",
+    "enfants": []
+   }
+  ]
+ },
+ "carriere": {
+  "octave_id": "ft-action-support",
+  "categories": [
+   {
+    "slug": "proposer",
+    "nom": "Proposer",
+    "octave_id": "ft-action-support-prop",
+    "enfants": []
+   },
+   {
+    "slug": "creer",
+    "nom": "Créer",
+    "octave_id": "ft-action-support-creer",
+    "enfants": []
+   },
+   {
+    "slug": "gerer",
+    "nom": "Gérer",
+    "octave_id": "ft-action-support-gerer",
+    "enfants": []
+   },
+   {
+    "slug": "utiliser",
+    "nom": "Utiliser",
+    "octave_id": "ft-action-support-util",
+    "enfants": []
+   },
+   {
+    "slug": "consulter",
+    "nom": "Consulter",
+    "octave_id": "ft-action-support-cons",
+    "enfants": []
+   }
+  ]
+ },
+ "discipline": {
+  "octave_id": "ft-action-mission",
+  "categories": [
+   {
+    "slug": "faire",
+    "nom": "Faire",
+    "octave_id": "ft-action-mission-faire",
+    "enfants": []
+   },
+   {
+    "slug": "etre",
+    "nom": "Être",
+    "octave_id": "ft-action-mission-etre",
+    "enfants": []
+   },
+   {
+    "slug": "avoir",
+    "nom": "Avoir",
+    "octave_id": "ft-action-mission-avoir",
+    "enfants": []
+   },
+   {
+    "slug": "devenir",
+    "nom": "Devenir",
+    "octave_id": "ft-action-mission-dev",
+    "enfants": []
+   },
+   {
+    "slug": "transmettre",
+    "nom": "Transmettre",
+    "octave_id": "ft-action-mission-trans",
+    "enfants": []
+   }
+  ]
+ },
+ "concours": {
+  "octave_id": "ft-action-vie-pro",
+  "categories": [
+   {
+    "slug": "annoncer",
+    "nom": "Annoncer",
+    "octave_id": "ft-action-vie-pro-ann",
+    "enfants": []
+   },
+   {
+    "slug": "louer",
+    "nom": "Louer",
+    "octave_id": "ft-action-vie-pro-louer",
+    "enfants": []
+   },
+   {
+    "slug": "ouvrir-un-compte",
+    "nom": "Ouvrir un compte",
+    "octave_id": "ft-action-vie-pro-compte",
+    "enfants": []
+   },
+   {
+    "slug": "investir",
+    "nom": "Investir",
+    "octave_id": "ft-action-vie-pro-inv",
+    "enfants": []
+   },
+   {
+    "slug": "acheter-vendre",
+    "nom": "Acheter-vendre",
+    "octave_id": "ft-action-vie-pro-ach",
+    "enfants": []
+   }
+  ]
+ },
+ "campagne": {
+  "octave_id": "ft-action-info",
+  "categories": [
+   {
+    "slug": "enseigner",
+    "nom": "Enseigner",
+    "octave_id": "ft-action-info-ens",
+    "enfants": []
+   },
+   {
+    "slug": "lire",
+    "nom": "Lire",
+    "octave_id": "ft-action-info-lire",
+    "enfants": []
+   },
+   {
+    "slug": "suivre",
+    "nom": "Suivre",
+    "octave_id": "ft-action-info-suiv",
+    "enfants": []
+   },
+   {
+    "slug": "telecharger",
+    "nom": "Télécharger",
+    "octave_id": "ft-action-info-tel",
+    "enfants": []
+   },
+   {
+    "slug": "approuver",
+    "nom": "Approuver",
+    "octave_id": "ft-action-info-app",
+    "enfants": []
+   }
+  ]
+ },
+ "publication": {
+  "octave_id": "ft-indication-press",
+  "categories": [
+   {
+    "slug": "actualite",
+    "nom": "Actualité",
+    "octave_id": "ft-indication-press-act",
+    "enfants": []
+   },
+   {
+    "slug": "metier",
+    "nom": "Métier",
+    "octave_id": "ft-indication-press-met",
+    "enfants": []
+   },
+   {
+    "slug": "journal-d-information",
+    "nom": "Journal d'information",
+    "octave_id": "ft-indication-press-jour",
+    "enfants": []
+   },
+   {
+    "slug": "interview",
+    "nom": "Interview",
+    "octave_id": "ft-indication-press-int",
+    "enfants": []
+   },
+   {
+    "slug": "reportage",
+    "nom": "Reportage",
+    "octave_id": "ft-indication-press-rep",
+    "enfants": []
+   }
+  ]
+ },
+ "archive": {
+  "octave_id": "ft-indication-doc",
+  "categories": [
+   {
+    "slug": "e-book",
+    "nom": "E-book",
+    "octave_id": "ft-indication-doc-ebook",
+    "enfants": []
+   },
+   {
+    "slug": "document-administratif",
+    "nom": "Document administratif",
+    "octave_id": "ft-indication-doc-adm",
+    "enfants": []
+   },
+   {
+    "slug": "cursus",
+    "nom": "Cursus",
+    "octave_id": "ft-indication-doc-curs",
+    "enfants": []
+   },
+   {
+    "slug": "stage",
+    "nom": "Stage",
+    "octave_id": "ft-indication-doc-stage",
+    "enfants": []
+   },
+   {
+    "slug": "certification",
+    "nom": "Certification",
+    "octave_id": "ft-indication-doc-cert",
+    "enfants": []
+   }
+  ]
+ },
+ "ecole": {
+  "octave_id": "ft-indication-pedag",
+  "categories": [
+   {
+    "slug": "livre",
+    "nom": "Livre",
+    "octave_id": "ft-indication-pedag-liv",
+    "enfants": []
+   },
+   {
+    "slug": "cours",
+    "nom": "Cours",
+    "octave_id": "ft-indication-pedag-cours",
+    "enfants": []
+   },
+   {
+    "slug": "manuel",
+    "nom": "Manuel",
+    "octave_id": "ft-indication-pedag-man",
+    "enfants": []
+   },
+   {
+    "slug": "encyclopedie",
+    "nom": "Encyclopédie",
+    "octave_id": "ft-indication-pedag-enc",
+    "enfants": []
+   },
+   {
+    "slug": "outil-linguistique",
+    "nom": "Outil linguistique",
+    "octave_id": "ft-indication-pedag-ling",
+    "enfants": []
+   }
+  ]
+ },
+ "media": {
+  "octave_id": "ft-indication-multi",
+  "categories": [
+   {
+    "slug": "video",
+    "nom": "Vidéo",
+    "octave_id": "ft-indication-multi-vid",
+    "enfants": []
+   },
+   {
+    "slug": "image",
+    "nom": "Image",
+    "octave_id": "ft-indication-multi-img",
+    "enfants": []
+   },
+   {
+    "slug": "audio",
+    "nom": "Audio",
+    "octave_id": "ft-indication-multi-aud",
+    "enfants": []
+   },
+   {
+    "slug": "film",
+    "nom": "Film",
+    "octave_id": "ft-indication-multi-film",
+    "enfants": []
+   },
+   {
+    "slug": "reportage",
+    "nom": "Reportage",
+    "octave_id": "ft-indication-multi-rep",
+    "enfants": []
+   }
+  ]
+ },
+ "formation": {
+  "octave_id": "ft-indication-info",
+  "categories": [
+   {
+    "slug": "formation",
+    "nom": "Formation",
+    "octave_id": "ft-indication-info-form",
+    "enfants": []
+   },
+   {
+    "slug": "cursus",
+    "nom": "Cursus",
+    "octave_id": "ft-indication-info-curs",
+    "enfants": []
+   },
+   {
+    "slug": "stage",
+    "nom": "Stage",
+    "octave_id": "ft-indication-info-stage",
+    "enfants": []
+   },
+   {
+    "slug": "evenement",
+    "nom": "Événement",
+    "octave_id": "ft-indication-info-evt",
+    "enfants": []
+   },
+   {
+    "slug": "certification",
+    "nom": "Certification",
+    "octave_id": "ft-indication-info-cert",
+    "enfants": []
+   }
+  ]
+ },
+ "annonce": {
+  "octave_id": "ft-produit-seance",
+  "categories": [
+   {
+    "slug": "billetterie",
+    "nom": "Billetterie",
+    "octave_id": "ft-produit-seance-bill",
+    "enfants": []
+   },
+   {
+    "slug": "location",
+    "nom": "Location",
+    "octave_id": "ft-produit-seance-loc",
+    "enfants": []
+   },
+   {
+    "slug": "consultation",
+    "nom": "Consultation",
+    "octave_id": "ft-produit-seance-cons",
+    "enfants": []
+   },
+   {
+    "slug": "session",
+    "nom": "Session",
+    "octave_id": "ft-produit-seance-sess",
+    "enfants": []
+   },
+   {
+    "slug": "experience",
+    "nom": "Expérience",
+    "octave_id": "ft-produit-seance-exp",
+    "enfants": []
+   }
+  ]
+ },
+ "catalogue": {
+  "octave_id": "ft-produit-perf",
+  "categories": [
+   {
+    "slug": "coaching",
+    "nom": "Coaching",
+    "octave_id": "ft-produit-perf-coach",
+    "enfants": []
+   },
+   {
+    "slug": "therapie",
+    "nom": "Thérapie",
+    "octave_id": "ft-produit-perf-ther",
+    "enfants": []
+   },
+   {
+    "slug": "installation",
+    "nom": "Installation",
+    "octave_id": "ft-produit-perf-inst",
+    "enfants": []
+   },
+   {
+    "slug": "creation",
+    "nom": "Création",
+    "octave_id": "ft-produit-perf-creat",
+    "enfants": []
+   },
+   {
+    "slug": "expertise",
+    "nom": "Expertise",
+    "octave_id": "ft-produit-perf-exp",
+    "enfants": []
+   }
+  ]
+ },
+ "marche": {
+  "octave_id": "ft-produit-march",
+  "categories": [
+   {
+    "slug": "nourriture",
+    "nom": "Nourriture",
+    "octave_id": "ft-produit-march-nour",
+    "enfants": []
+   },
+   {
+    "slug": "vetement",
+    "nom": "Vêtement",
+    "octave_id": "ft-produit-march-vet",
+    "enfants": []
+   },
+   {
+    "slug": "equipement",
+    "nom": "Équipement",
+    "octave_id": "ft-produit-march-equip",
+    "enfants": []
+   },
+   {
+    "slug": "electronique",
+    "nom": "Électronique",
+    "octave_id": "ft-produit-march-elec",
+    "enfants": []
+   },
+   {
+    "slug": "mobilier",
+    "nom": "Mobilier",
+    "octave_id": "ft-produit-march-mob",
+    "enfants": []
+   }
+  ]
+ },
+ "boutique": {
+  "octave_id": "ft-produit-num",
+  "categories": [
+   {
+    "slug": "e-book",
+    "nom": "E-book",
+    "octave_id": "ft-produit-num-ebook",
+    "enfants": []
+   },
+   {
+    "slug": "e-formation",
+    "nom": "E-formation",
+    "octave_id": "ft-produit-num-eform",
+    "enfants": []
+   },
+   {
+    "slug": "audio",
+    "nom": "Audio",
+    "octave_id": "ft-produit-num-aud",
+    "enfants": []
+   },
+   {
+    "slug": "video",
+    "nom": "Vidéo",
+    "octave_id": "ft-produit-num-vid",
+    "enfants": []
+   },
+   {
+    "slug": "logiciel-application",
+    "nom": "Logiciel / application",
+    "octave_id": "ft-produit-num-log",
+    "enfants": []
+   }
+  ]
+ },
+ "adhesion": {
+  "octave_id": "ft-produit-pass",
+  "categories": [
+   {
+    "slug": "acces",
+    "nom": "Accès",
+    "octave_id": "ft-produit-pass-acc",
+    "enfants": []
+   },
+   {
+    "slug": "abonnement",
+    "nom": "Abonnement",
+    "octave_id": "ft-produit-pass-abo",
+    "enfants": []
+   },
+   {
+    "slug": "licence",
+    "nom": "Licence",
+    "octave_id": "ft-produit-pass-lic",
+    "enfants": []
+   },
+   {
+    "slug": "membership",
+    "nom": "Membership",
+    "octave_id": "ft-produit-pass-mem",
+    "enfants": []
+   },
+   {
+    "slug": "forfait",
+    "nom": "Forfait",
+    "octave_id": "ft-produit-pass-for",
+    "enfants": []
+   }
+  ]
+ }
+}

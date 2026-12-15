@@ -25,6 +25,24 @@ element_terme = Table(
 )
 
 
+# Catégories de l'arbre ACTIVE (lu dans INES, voir arbre.py) : liées par slug, sans table
+# des catégories, puisque l'arbre vit dans INES.
+element_categorie = Table(
+    "element_categorie", Base.metadata,
+    Column("element_id", ForeignKey("element.id", ondelete="CASCADE"), primary_key=True),
+    Column("type_slug", String(50), primary_key=True),
+    Column("categorie_slug", String(120), primary_key=True, index=True),
+)
+
+# Une même fiche peut appartenir à plusieurs types (décision d'Anthony, 15/12/2026) :
+# `element.type_slug` reste le type principal, qui fait l'URL ; les autres sont ici.
+element_type = Table(
+    "element_type", Base.metadata,
+    Column("element_id", ForeignKey("element.id", ondelete="CASCADE"), primary_key=True),
+    Column("type_slug", String(50), primary_key=True, index=True),
+)
+
+
 class Terme(Base):
     """Taxonomie propre à un type d'élément : genre (ex. Artiste) > catégorie (ex. Peintre)."""
     __tablename__ = "terme"

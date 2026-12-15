@@ -294,3 +294,12 @@ html { scroll-behavior: smooth; }
   .hero-recherche button { padding: .8rem; }
   .cartes { grid-template-columns: repeat(2, 1fr); gap: .8rem; }
 }
+
+/* Catégories de l'arbre ACTIVE (niveaux 3 à 5) */
+.rubriques { display: flex; flex-wrap: wrap; gap: .4rem; margin: -.8rem 0 1.8rem; }
+.rubriques a { text-decoration: none; font-size: .9rem; font-weight: 500; padding: .35rem .85rem; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c) 35%, var(--ligne)); background: var(--carte); color: var(--encre); }
+.rubriques a small { color: var(--doux); margin-left: .25rem; }
+.rubriques a:hover { border-color: var(--c); }
+.rubriques a.vide { opacity: .55; }
+.rubriques .rubrique-haut { border-style: dashed; color: var(--doux); }

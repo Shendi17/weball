@@ -194,3 +194,36 @@ def test_seo_pages():
     assert '"CollectionPage"' in liste and '"ItemList"' in liste and "noindex" not in liste
     assert "noindex" in client.get("/classeur/personnalite?q=frida").text
     assert "noindex" in client.get("/recherche?q=frida").text
+
+
+def test_arbre_active_et_types_multiples():
+    from tools.classer_fiches import classer
+    from weball import arbre
+    from weball.catalogue import GROUPES
+    assert [g.slug for g in GROUPES] == ["classeur", "collection", "guide", "registre", "selection"]
+    repli = arbre.depuis_repli()
+    assert len(repli) == 25 and [c.nom for c in repli["entite"]][:3] == ["Terrestre", "Marin", "Aérien"]
+    # Format de l'API INES /api/active-matrix/tree : Classes > types > catégories (niveaux 3 à 5)
+    ines = arbre.depuis_ines([{"slug": "classeur", "children": [{"slug": "entite", "children": [
+        {"name": "Marin", "slug": "marin", "order_index": 2, "children": [{"name": "Cétacé", "order_index": 1}]},
+        {"name": "Terrestre", "slug": "terrestre", "order_index": 1}]}]}])
+    assert [c.slug for c in ines["entite"]] == ["terrestre", "marin"]
+    assert [c.nom for c in arbre.chemin(ines["entite"], "cetace")] == ["Marin", "Cétacé"]
+    assert arbre.descendants(ines["entite"][1]) == ["marin", "cetace"]
+
+    client, Session = _client()
+    with Session() as db:
+        db.add(Element(type_slug="autorite", slug="musee-du-louvre", titre="Musée du Louvre", donnees={}))
+        db.commit()
+        assert classer(db) == 1
+        db.commit()
+    page = client.get("/classeur/autorite/categorie/etablissement-public").text
+    assert "Musée du Louvre" in page and "Établissement public : autorités" in page
+    assert "Musée du Louvre" in client.get("/collection/office/categorie/culture-loisirs").text
+    r = client.get("/collection/office/musee-du-louvre", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/classeur/autorite/musee-du-louvre"
+    fiche = client.get("/classeur/autorite/musee-du-louvre").text
+    assert "Aussi dans" in fiche and "/collection/office/categorie/culture-loisirs" in fiche
+    assert "noindex" in client.get("/classeur/entite/categorie/marin").text  # catégorie vide
+    assert client.get("/classeur/entite/categorie/inconnue").status_code == 404
+    assert "/classeur/autorite/categorie/etablissement-public</loc>" in client.get("/sitemap.xml").text
