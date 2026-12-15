@@ -35,7 +35,7 @@ def repond(url: str) -> str | None:
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=20) as r:
             ok = r.status == 200 and r.headers.get_content_type().startswith("image/")
-            return r.url if ok else None
+            return r.url.split("?", 1)[0] if ok else None
     except urllib.error.HTTPError as e:
         if e.code in (400, 404, 410):
             return None
