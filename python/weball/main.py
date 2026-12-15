@@ -4,6 +4,7 @@ from hashlib import sha1
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+import hmac
 import json
 import os
 import re
@@ -15,7 +16,7 @@ from datetime import UTC, datetime
 from urllib.parse import parse_qs, quote
 
 from slugify import slugify
-from sqlalchemy import func, insert, or_, select
+from sqlalchemy import String, func, insert, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from . import arbre, ines, membres
@@ -247,6 +248,85 @@ def admin(request: Request, db: Session = Depends(get_db)):
         "par_groupe": par_groupe, "total": total, "sans_cat": sans_cat, "a_classer": a_classer,
         "props": props, "pstats": pstats, "contributeurs": contributeurs, "comptes": comptes,
         "elements": _elements_de(db, props), "arbre_source": "INES" if arbre.SOURCE == "ines" else "copie locale"})
+
+
+# --- Publication directe depuis INES (Items validés) ------------------------------------------
+# Décision d'Anthony (15/12/2026) : un Item validé dans INES est publié directement, sans repasser
+# par la modération Weball. INES appelle cette adresse avec le jeton partagé WEBALL_API_TOKEN.
+API_TOKEN = os.environ.get("WEBALL_API_TOKEN", "")
+
+
+def _champs_ines(type_slug: str, f: dict) -> dict:
+    """Données normalisées d'INES (app/services/entites.py) → champs `donnees` de la fiche Weball."""
+    faits = f.get("faits") or {}
+    d = {"wikidata_id": f.get("qid"), "site_web": f.get("site_web"), "wikipedia_url": f.get("wikipedia_url"),
+         "reseaux_sociaux": f.get("reseaux") or None, "sources": f.get("sources") or None,
+         "relations": f.get("relations") or None}
+    if type_slug == "personnalite":
+        d.update({k: faits.get(k) for k in ("date_naissance", "date_deces", "lieu_naissance", "lieu_deces", "nationalite")})
+        d["statut"] = "Décédé(e)" if faits.get("date_deces") else None
+    else:
+        dirigeants = [r["nom"] for r in f.get("relations") or [] if r.get("propriete") in ("P169", "P488")]
+        fondateurs = [r["nom"] for r in f.get("relations") or [] if r.get("propriete") == "P112"]
+        d.update({"date_creation_org": faits.get("date_creation"), "effectifs": faits.get("effectifs"),
+                  "secteur": faits.get("secteur"), "ville": faits.get("siege"), "pays": faits.get("pays"),
+                  "dirigeant": dirigeants[0] if dirigeants else None,
+                  "fondateurs": ", ".join(fondateurs) if fondateurs else None})
+    return {k: v for k, v in d.items() if v not in (None, "", [], {})}
+
+
+@app.post("/api/fiches/import")
+async def import_ines(request: Request, db: Session = Depends(get_db)):
+    """Crée la fiche, ou complète celle qui existe déjà (même élément Wikidata, ou même nom et type).
+    Une fiche existante garde ses textes et ses champs remplis : INES ne fait qu'ajouter ce qui manque."""
+    jeton = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if not API_TOKEN or not jeton or not hmac.compare_digest(jeton, API_TOKEN):
+        raise HTTPException(401)
+    f = await request.json()
+    type_slug, titre = f.get("type_slug"), (f.get("title") or "").strip()
+    if type_slug not in TYPES_PAR_SLUG or not titre:
+        raise HTTPException(422, "Type Weball ou nom manquant")
+    categorie = f.get("categorie") or None
+    cats = {c for c, _ in next((cs for g, ts in _choix_types() for t, cs in ts if t.slug == type_slug), [])}
+    if categorie and categorie not in cats:
+        raise HTTPException(422, "Catégorie inconnue pour ce type")
+    qid = f.get("qid")
+    el = None
+    if qid:
+        for e in db.scalars(select(Element).where(func.cast(Element.donnees, String).contains(f'"{qid}"'))):
+            if (e.donnees or {}).get("wikidata_id") == qid:
+                el = e
+                break
+    el = el or db.scalar(select(Element).where(Element.type_slug == type_slug, Element.slug == slugify(titre)[:180]))
+    cree = el is None
+    if cree:
+        base = slugify(titre)[:180] or "fiche"
+        slug, n = base, 2
+        while db.scalar(select(Element.id).where(Element.type_slug == type_slug, Element.slug == slug)):
+            slug, n = f"{base}-{n}", n + 1
+        el = Element(type_slug=type_slug, slug=slug, titre=titre, donnees={}, source_table="ines")
+        db.add(el)
+    sous_titre = (f.get("faits") or {}).get("occupation") if type_slug == "personnalite" else None
+    el.sous_titre = el.sous_titre or (sous_titre or f.get("description") or None)
+    el.description = el.description or f.get("resume") or None
+    if not el.image and (f.get("image") or f.get("logo")):
+        el.image = f.get("image") or f.get("logo")
+    donnees = dict(el.donnees or {})
+    for k, v in _champs_ines(type_slug, f).items():
+        if k in ("wikidata_id", "sources", "relations") or vide_champ(donnees.get(k)):
+            donnees[k] = v
+    el.donnees = donnees
+    db.flush()
+    if categorie and not db.execute(select(element_categorie).where(
+            element_categorie.c.element_id == el.id, element_categorie.c.type_slug == el.type_slug,
+            element_categorie.c.categorie_slug == categorie)).first():
+        db.execute(insert(element_categorie).values(element_id=el.id, type_slug=el.type_slug, categorie_slug=categorie))
+    db.commit()
+    return {"cree": cree, "id": el.id, "url": SITE_URL + url_fiche(el)}
+
+
+def vide_champ(v) -> bool:
+    return v is None or v == "" or v == [] or v == {}
 
 
 @app.get("/api/fiches.json")

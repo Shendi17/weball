@@ -320,3 +320,33 @@ def test_entete_espaces_et_api(monkeypatch):
     data = client.get("/api/fiches.json").json()
     f = next(x for x in data["fiches"] if x["titre"] == "Ada")
     assert f["groupe"]["slug"] == "classeur" and f["url"].endswith("/classeur/personnalite/ada") and f["fiche_ines"]
+
+
+def test_import_depuis_ines(monkeypatch):
+    """Un Item validé dans INES crée la fiche, puis la complète sans écraser ce qui existe."""
+    monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
+    client, Session = _client()
+    f = {"qid": "Q535", "title": "Victor Hugo", "type_slug": "personnalite", "categorie": "ecrivain-penseur",
+         "description": "écrivain français", "resume": "Victor Hugo est un poète, dramaturge et romancier français.",
+         "image": "https://commons.wikimedia.org/wiki/Special:FilePath/Victor_Hugo.jpg?width=600",
+         "wikipedia_url": "https://fr.wikipedia.org/wiki/Victor_Hugo", "reseaux": {},
+         "faits": {"date_naissance": "1802-02-26", "date_deces": "1885-05-22", "lieu_naissance": "Besançon",
+                   "occupation": "dramaturge, romancier"},
+         "relations": [{"propriete": "P485", "relation": "archives conservées à", "qid": "Q193563",
+                        "nom": "Bibliothèque nationale de France"}],
+         "sources": ["https://www.wikidata.org/wiki/Q535"]}
+    assert client.post("/api/fiches/import", json=f).status_code == 401
+    entete = {"Authorization": "Bearer jeton-test"}
+    assert client.post("/api/fiches/import", json={**f, "type_slug": "inconnu"}, headers=entete).status_code == 422
+    r = client.post("/api/fiches/import", json=f, headers=entete).json()
+    assert r["cree"] and r["url"].endswith("/classeur/personnalite/victor-hugo")
+    page = client.get("/classeur/personnalite/victor-hugo").text
+    assert "poète, dramaturge" in page and "Liée à" in page and "Bibliothèque nationale de France" in page
+    assert "Q535" not in page.split("<main")[1].split("</main>")[0] or "wikidata.org/wiki/Q535" in page
+    assert "Victor Hugo" in client.get("/classeur/personnalite/categorie/ecrivain-penseur").text
+    # Deuxième publication : même fiche, texte existant conservé, champ manquant ajouté
+    r2 = client.post("/api/fiches/import", json={**f, "resume": "Autre texte", "faits": {**f["faits"], "nationalite": "France"}},
+                     headers=entete).json()
+    assert not r2["cree"] and r2["id"] == r["id"]
+    page = client.get("/classeur/personnalite/victor-hugo").text
+    assert "Autre texte" not in page and "France" in page
