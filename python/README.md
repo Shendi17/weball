@@ -47,7 +47,9 @@ L'arbre se modifie seulement dans INES ; Weball le lit au démarrage sur `/api/a
 (`weball/arbre.py`). Sans réponse d'INES, il utilise `weball/arbre_repli.json`, tiré des branches
 de la matrice OCTAVE jumelle. Pages : `/<groupe>/<type>/categorie/<slug>`. Une fiche peut être
 rangée dans plusieurs types : son URL reste celle de son type principal. `python -m tools.classer_fiches`
-range les fiches existantes (à relancer après chaque import).
+range les fiches existantes (autorités selon leur statut juridique, personnalités selon leur ancien
+genre ; à relancer après chaque import). Décisions et correspondance ACTIVE ↔ OCTAVE : doc
+« Weball : classer tout ce qui existe dans les 5 Classes » et, côté INES, PREMICE §9.1 bis.
 
 Synchro INES : avec `WEBALL_INES_API_URL=http://ines-backend:8080`, Weball lit au démarrage les nœuds
 `weball-<slug>` de l'arborescence INES (noms et descriptions des groupes et types).

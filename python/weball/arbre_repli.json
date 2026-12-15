@@ -3,33 +3,59 @@
   "octave_id": "ft-profil-pers-phy",
   "categories": [
    {
-    "slug": "citoyen",
-    "nom": "Citoyen",
-    "octave_id": "ft-profil-pers-phy-cit",
+    "slug": "artiste",
+    "nom": "Artiste",
+    "description": "Musique, cinéma, peinture, scène et arts visuels.",
+    "octave_id": null,
     "enfants": []
    },
    {
-    "slug": "consommateur",
-    "nom": "Consommateur",
-    "octave_id": "ft-profil-pers-phy-cons",
+    "slug": "ecrivain-penseur",
+    "nom": "Écrivain et penseur",
+    "description": "Écrivains, philosophes, intellectuels.",
+    "octave_id": null,
     "enfants": []
    },
    {
-    "slug": "professionnel",
-    "nom": "Professionnel",
-    "octave_id": "ft-profil-pers-phy-pro",
+    "slug": "scientifique-inventeur",
+    "nom": "Scientifique et inventeur",
+    "description": "Chercheurs, savants, inventeurs.",
+    "octave_id": null,
     "enfants": []
    },
    {
-    "slug": "etudiant-apprenant",
-    "nom": "Étudiant / apprenant",
-    "octave_id": "ft-profil-pers-phy-etu",
+    "slug": "dirigeant-entrepreneur",
+    "nom": "Dirigeant et entrepreneur",
+    "description": "Chefs d'État, responsables politiques, entrepreneurs.",
+    "octave_id": null,
     "enfants": []
    },
    {
-    "slug": "patient-beneficiaire",
-    "nom": "Patient / bénéficiaire",
-    "octave_id": "ft-profil-pers-phy-pat",
+    "slug": "sportif-aventurier",
+    "nom": "Sportif et aventurier",
+    "description": "Athlètes, explorateurs, aventuriers.",
+    "octave_id": null,
+    "enfants": []
+   },
+   {
+    "slug": "figure-historique",
+    "nom": "Figure historique et légendaire",
+    "description": "Souverains, conquérants, héros et légendes.",
+    "octave_id": null,
+    "enfants": []
+   },
+   {
+    "slug": "guide-spirituel",
+    "nom": "Guide spirituel",
+    "description": "Maîtres spirituels, yogis, mystiques.",
+    "octave_id": null,
+    "enfants": []
+   },
+   {
+    "slug": "createur-contenu",
+    "nom": "Créateur de contenu",
+    "description": "Influenceurs, vidéastes, animateurs.",
+    "octave_id": null,
     "enfants": []
    }
   ]

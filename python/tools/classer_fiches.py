@@ -2,9 +2,9 @@
 
 Classement fait à la main (15/12/2026) d'après le statut juridique de chaque autorité.
 Les fiches dont le statut ne correspond à aucune catégorie (ministère, préfecture, HEC,
-Institut Pasteur) restent sans catégorie plutôt que mal classées. Les personnalités ne sont
-pas classées : les catégories OCTAVE de « Personne physique » (citoyen, consommateur…)
-décrivent les membres d'INES, pas des personnalités célèbres.
+Institut Pasteur) restent sans catégorie plutôt que mal classées. Les personnalités sont
+rangées d'après leur genre de l'ancienne base, dans les catégories propres aux personnalités
+créées dans INES le 15/12/2026 ; les « Personnalités atypiques » sont rangées une à une.
 
 Idempotent : relancer après chaque import.
     python -m tools.classer_fiches [--url sqlite:///weball.db]
@@ -44,8 +44,39 @@ CLASSEMENT = {
     ("autorite", "comedie-francaise"): [("autorite", "etablissement-public"), ("office", "culture-loisirs")],
 }
 
+# Genre de l'ancienne base → catégorie de Personnalité
+GENRES_PERSONNALITE = {
+    "Inventeur": "scientifique-inventeur", "Chercheur": "scientifique-inventeur",
+    "Musicien": "artiste", "Acteur": "artiste", "Réalisateur": "artiste", "Designer": "artiste",
+    "Philosophe": "ecrivain-penseur", "Penseur": "ecrivain-penseur", "Écrivain": "ecrivain-penseur",
+    "Conférencier": "ecrivain-penseur",
+    "Politique": "dirigeant-entrepreneur", "Entrepreneur": "dirigeant-entrepreneur",
+    "Sportif": "sportif-aventurier",
+    "Personnalité Historique": "figure-historique", "Militaire": "figure-historique",
+    "Héros/Légende": "figure-historique",
+    "Personnalité Mystique": "guide-spirituel", "Yogi": "guide-spirituel",
+    "Influenceur": "createur-contenu",
+}
+PERSONNALITES = {  # quand le genre ne suffit pas (« Personnalité atypique ») ou se trompe
+    "steve-jobs": "dirigeant-entrepreneur", "banksy": "artiste", "harry-houdini": "artiste",
+    "diogene-de-sinope": "ecrivain-penseur", "felix-baumgartner": "sportif-aventurier",
+    "temple-grandin": "scientifique-inventeur",
+}
 
-def classer(db, classement=CLASSEMENT) -> int:
+
+def _classement_personnalites(db) -> dict:
+    from weball.db import Terme
+    classement = {}
+    for el in db.scalars(select(Element).where(Element.type_slug == "personnalite")):
+        cats = {PERSONNALITES.get(el.slug)} if el.slug in PERSONNALITES else \
+               {GENRES_PERSONNALITE[t.nom] for t in el.termes if t.kind == "genre" and t.nom in GENRES_PERSONNALITE}
+        if cats:
+            classement[("personnalite", el.slug)] = [("personnalite", c) for c in sorted(cats)]
+    return classement
+
+
+def classer(db, classement=None) -> int:
+    classement = classement or {**CLASSEMENT, **_classement_personnalites(db)}
     n = 0
     for (type_slug, slug), places in classement.items():
         el = db.scalar(select(Element).where(Element.type_slug == type_slug, Element.slug == slug))
