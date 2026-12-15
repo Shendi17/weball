@@ -13,23 +13,33 @@
     {% if genres %}
     <aside class="filtres" aria-label="Affiner">
       <p class="filtres-titre">Affiner</p>
-      <a class="filtre-tout" href="/{{ groupe.slug }}/{{ type.slug }}" {% if not actif %}aria-current="page"{% endif %}>Tout voir</a>
-      {% for g in genres %}
+      <a class="filtre-tout" href="/{{ groupe.slug }}/{{ type.slug }}" {% if not actif %}aria-current="page"{% endif %}>Tout voir <small>{{ total_type }}</small></a>
+      {% for g in genres if par_terme.get(g.id) %}
+      {% set enfants = g.enfants|selectattr('id', 'in', par_terme)|list %}
       <details {% if actif and (actif.id == g.id or actif.parent_id == g.id) %}open{% endif %}>
-        <summary><a href="?genre={{ g.slug }}" {% if actif and actif.id == g.id %}aria-current="page"{% endif %}>{{ g.nom }}</a></summary>
-        {% if g.enfants %}<ul>{% for c in g.enfants %}<li><a href="?categorie={{ c.slug }}" {% if actif and actif.id == c.id %}aria-current="page"{% endif %}>{{ c.nom }}</a></li>{% endfor %}</ul>{% endif %}
+        <summary><a href="?genre={{ g.slug }}" {% if actif and actif.id == g.id %}aria-current="page"{% endif %}>{{ g.nom }}</a> <small>{{ par_terme[g.id] }}</small></summary>
+        {% if enfants %}<ul>{% for c in enfants %}<li><a href="?categorie={{ c.slug }}" {% if actif and actif.id == c.id %}aria-current="page"{% endif %}>{{ c.nom }}</a> <small>{{ par_terme[c.id] }}</small></li>{% endfor %}</ul>{% endif %}
       </details>
       {% endfor %}
     </aside>
     {% endif %}
     <div>
+      {% if total_type %}
+      <form class="outils-liste" method="get" role="search">
+        {% if actif %}<input type="hidden" name="{{ 'genre' if actif.kind == 'genre' else 'categorie' }}" value="{{ actif.slug }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" placeholder="Chercher parmi les {{ type.nom_pluriel|lower }}…" aria-label="Chercher parmi les {{ type.nom_pluriel|lower }}">
+        <label>Trier <select name="tri" onchange="this.form.submit()"><option value="nom" {{ 'selected' if tri == 'nom' }}>de A à Z</option><option value="recent" {{ 'selected' if tri == 'recent' }}>les plus récentes</option></select></label>
+        <button type="submit">Filtrer</button>
+        {% if q %}<p class="resultat-filtre">{{ total }} résultat{{ 's' if total > 1 }} pour « {{ q }} ». <a href="?{{ ('genre' if actif.kind == 'genre' else 'categorie') ~ '=' ~ actif.slug if actif }}">Effacer</a></p>{% endif %}
+      </form>
+      {% endif %}
       {% if elements %}
       <div class="cartes">{% for el in elements %}{% include "_carte.html" %}{% endfor %}</div>
       {% else %}
-      <div class="vide-message"><p><strong>Aucune fiche pour l'instant.</strong></p><p>Ce type attend ses premières fiches. Elles arriveront avec l'enrichissement de l'annuaire.</p></div>
+      {% if q %}<div class="vide-message"><p><strong>Aucune fiche ne correspond à « {{ q }} ».</strong></p></div>{% else %}<div class="vide-message"><p><strong>Aucune fiche pour l'instant.</strong></p><p>Ce type attend ses premières fiches. Elles arriveront avec l'enrichissement de l'annuaire.</p></div>{% endif %}
       {% endif %}
       {% if pages > 1 %}
-      <nav class="pages" aria-label="Pages">{% for p in range(1, pages + 1) %}<a href="?{{ 'genre=' ~ request.query_params.genre ~ '&' if request.query_params.genre }}{{ 'categorie=' ~ request.query_params.categorie ~ '&' if request.query_params.categorie }}page={{ p }}" {% if p == page %}aria-current="page"{% endif %}>{{ p }}</a>{% endfor %}</nav>
+      <nav class="pages" aria-label="Pages">{% for p in range(1, pages + 1) %}<a href="?{{ 'genre=' ~ request.query_params.genre ~ '&' if request.query_params.genre }}{{ 'categorie=' ~ request.query_params.categorie ~ '&' if request.query_params.categorie }}{{ 'q=' ~ q|urlencode ~ '&' if q }}{{ 'tri=' ~ tri ~ '&' if tri != 'nom' }}page={{ p }}" {% if p == page %}aria-current="page"{% endif %}>{{ p }}</a>{% endfor %}</nav>
       {% endif %}
     </div>
   </div>

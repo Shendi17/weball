@@ -14,6 +14,12 @@ Le site PHP à la racine du dépôt reste en place jusqu'à la bascule.
 - `weball/main.py` : les pages. `/` accueil, `/<groupe>`, `/<groupe>/<type>` (filtres `?genre=` et
   `?categorie=`), `/<groupe>/<type>/<slug>` fiche, `/recherche?q=`. Les anciennes URL PHP
   (`/personnalite`, `/personnalite_detail?id=6`) redirigent en 301 vers les nouvelles.
+- `weball/fiches.py` : le plan de chaque fiche, repris des fiches détaillées du PHP. Personnalité :
+  naissance et âge, décès, statut, biographie, œuvres, citations, anecdotes, influence, galerie, vidéos,
+  documentaires, livres, produits, chronologie, événements, lieux, fondations, distinctions, sources.
+  Autorité : dirigeant, création, effectifs, CA, coordonnées et contact presse, historique, missions et
+  valeurs, réalisations, chiffres clés, comité de direction, carte OpenStreetMap, informations légales,
+  réseaux sociaux. Un champ que le plan ne connaît pas s'affiche quand même (« En bref » ou fin de fiche).
 - `tools/import_mysql_dump.py` : importe un export mysqldump de l'ancienne base `weballone`
   sans serveur MySQL. Les tables de comptes (`users`, `user_services`) sont ignorées et les
   coordonnées des personnes (e-mail, téléphone) ne sont jamais publiées.
@@ -28,6 +34,10 @@ python -m tools.import_mysql_dump ../database/weball_contenu.sql   # export sans
 uvicorn weball.main:app --reload
 ```
 
+Photos : `python -m tools.reparer_images` remplace les vignettes Wikimedia introuvables (mauvais
+dossier ou largeur non standard) par la bonne, ou par l'image de l'article Wikipédia. À relancer après
+chaque import.
+
 Synchro INES : avec `WEBALL_INES_API_URL=http://ines-backend:8080`, Weball lit au démarrage les nœuds
 `weball-<slug>` de l'arborescence INES (noms et descriptions des groupes et types).
 Sans INES joignable, il garde `weball/catalogue.py`.
@@ -41,7 +51,8 @@ Tests : `pytest -q`
 1. Sur le VPS : `git clone` du dépôt dans `/opt/weball`, puis `cp python/deploy/.env.example python/deploy/.env`
    et choisir le mot de passe de la base.
 2. Base et données : `bash python/deploy/import.sh /chemin/weball_contenu.sql` (crée la base `weball`
-   dans `ines-postgres` si besoin, puis importe l'export sans comptes).
+   dans `ines-postgres` si besoin, puis importe l'export sans comptes), puis
+   `docker exec weball-web python -m tools.reparer_images` une fois le conteneur lancé.
 3. Conteneur : `docker compose -p weball -f python/deploy/docker-compose.yml --env-file python/deploy/.env up -d --build`.
 4. DNS, certificat et vhost : suivre l'en-tête de `python/deploy/nginx-weball.conf`.
 5. Vérifier `https://weball.weballone.com/` puis `/sitemap.xml`, et déclarer le sitemap dans Google Search Console.

@@ -122,3 +122,47 @@ def test_seo():
     plan = client.get("/sitemap.xml").text
     assert "/classeur/personnalite/frida-kahlo</loc>" in plan and "/guide/campagne</loc>" in plan
     assert "Sitemap: https://weball.weballone.com/sitemap.xml" in client.get("/robots.txt").text
+
+
+def test_reparer_texte_et_vignettes():
+    from tools.import_mysql_dump import reparer_texte, resume_court
+    from weball.fiches import image_url
+    assert reparer_texte("80 895 employÃ©s") == "80 895 employés"
+    assert reparer_texte("805 000 000 â‚¬") == "805 000 000 €"
+    assert reparer_texte({"a": ["sociÃ©tÃ©"]}) == {"a": ["société"]}
+    assert reparer_texte("Déjà correct, château, Âme") == "Déjà correct, château, Âme"
+    assert reparer_texte("d\u2019Ã©tat\u202f: Ã\xa0 jour") == "d\u2019état\u202f: à jour"
+    assert resume_court("Leader mondial.\n\n📍 Adresse: 2 rue X\n📞 Téléphone: 05") == "Leader mondial."
+    base = "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Obama.jpg"
+    assert image_url(f"{base}/220px-Obama.jpg") == f"{base}/250px-Obama.jpg"  # largeur non standard refusée
+    assert image_url(f"{base}/330px-Obama.jpg") == f"{base}/330px-Obama.jpg"
+    assert image_url("/photos/x.jpg") == "/photos/x.jpg"
+
+
+def test_vue_fiches_detaillees():
+    from weball.fiches import vue_fiche
+    vue = vue_fiche("personnalite", {
+        "date_naissance": "1856-07-10", "date_deces": "1943-01-07", "statut": "decede",
+        "citations": ["Le présent est à eux"], "timeline": [{"annee": 1882, "evenement": "Moteur à induction"}],
+        "reseaux_sociaux": {"twitter": "https://twitter.com/x"}, "wikipedia_url": "https://fr.wikipedia.org/wiki/T",
+        "champ_inconnu": "gardé quand même"})
+    assert ("Décès", "7 janvier 1943", "à 86 ans") in vue.faits and vue.statut == "Décédé"
+    assert [s.ancre for s in vue.sections] == ["citations", "chronologie"]
+    assert [n for n, _ in vue.boutons] == ["Wikipédia", "X (Twitter)"]
+    assert ("Champ inconnu", "gardé quand même") in vue.encadres[0].lignes  # rien ne se perd
+    vue = vue_fiche("autorite", {"adresse": "2 rond-point", "ville": "Blagnac", "latitude": 43.6, "longitude": 1.35,
+                                 "missions": "Construire", "valeurs": "Innovation", "siret": "383 474 814",
+                                 "chiffres_cles": [{"label": "Avions", "valeur": "661"}]})
+    assert vue.carte == (43.6, 1.35)
+    assert [s.ancre for s in vue.sections] == ["coordonnees", "missions", "chiffres"]
+    assert vue.sections[1].complement == [("Valeurs", "Innovation")]
+    assert vue.encadres[0].titre == "Informations légales"
+
+
+def test_fiche_et_liste_enrichies():
+    client, _ = _client()
+    fiche = client.get("/classeur/personnalite/frida-kahlo").text
+    assert 'class="citation"' in fiche and "Fiche ajoutée le" in fiche
+    liste = client.get("/classeur/personnalite?q=frida&tri=recent").text
+    assert "Frida Kahlo" in liste and "2 résultats" in liste and "Peintre mexicaine" in liste
+    assert "Aucune fiche ne correspond" in client.get("/classeur/personnalite?q=zzz").text

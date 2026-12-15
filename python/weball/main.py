@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import ines
 from .catalogue import OUTILS
-from .db import Element, Terme, make_session_factory
+from .fiches import image_url, libelle, liens_reseaux, vue_fiche
+from .db import Element, Terme, element_terme, make_session_factory
 
 ICI = Path(__file__).parent
 # Noms, descriptions et couleurs lus dans l'arborescence INES au démarrage (catalogue local sinon).
@@ -67,25 +68,8 @@ def canonique(request: Request) -> str:
 
 
 templates.env.globals.update(url_fiche=url_fiche, canonique=canonique, SITE_URL=SITE_URL)
-LIBELLES = {
-    "nationalite": "Nationalité", "date_naissance": "Naissance", "date_deces": "Décès",
-    "lieu_naissance": "Lieu de naissance", "lieu_deces": "Lieu de décès", "cause_deces": "Cause du décès",
-    "oeuvres_principales": "Œuvres principales", "site_web": "Site web", "wikipedia_url": "Wikipédia",
-    "reseaux_sociaux": "Réseaux sociaux", "evenements": "Événements", "videos": "Vidéos",
-    "prix_recompenses": "Prix et récompenses", "heritage_culturel": "Héritage culturel",
-    "musees_expositions": "Musées et expositions", "lieux_associes": "Lieux associés",
-    "produits_associes": "Produits associés", "liens_externes": "Liens externes",
-    "galerie_photos": "Galerie", "date_creation_org": "Création", "chiffre_affaires": "Chiffre d'affaires",
-    "description_longue": "Présentation", "realisations": "Réalisations", "activites": "Activités",
-    "forme_juridique": "Forme juridique", "siret": "SIRET", "tva_intracommunautaire": "TVA intracommunautaire",
-    "engagement_rse": "Engagement RSE", "chiffres_cles": "Chiffres clés", "comite_direction": "Comité de direction",
-}
 MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
         "octobre", "novembre", "décembre")
-
-
-def libelle(cle: str) -> str:
-    return LIBELLES.get(cle) or cle.replace("_", " ").capitalize()
 
 
 def date_fr(v):
@@ -102,6 +86,8 @@ templates.env.tests["images"] = lambda v: all(
     isinstance(x, str) and x.startswith("http") and x.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "webp", "gif", "svg")
     for x in v)
 templates.env.filters["date_fr"] = date_fr
+templates.env.filters["img"] = image_url
+templates.env.filters["domaine"] = lambda u: u.split("//", 1)[-1].split("/", 1)[0].removeprefix("www.")
 templates.env.add_extension("jinja2.ext.do")
 templates.env.filters["tojson_ld"] = lambda d: json.dumps(d, ensure_ascii=False).replace("</", "<\\/")
 
@@ -171,7 +157,7 @@ def groupe_ou_ancien_type(request: Request, slug: str, db: Session = Depends(get
 
 @app.get("/{groupe_slug}/{type_slug}")
 def liste(request: Request, groupe_slug: str, type_slug: str, genre: str = "", categorie: str = "",
-          page: int = 1, db: Session = Depends(get_db)):
+          page: int = 1, tri: str = "nom", q: str = "", db: Session = Depends(get_db)):
     found = groupe_et_type(groupe_slug, type_slug)
     if not found:
         raise HTTPException(404)
@@ -187,13 +173,28 @@ def liste(request: Request, groupe_slug: str, type_slug: str, genre: str = "", c
         if not actif:
             raise HTTPException(404)
         requete = requete.where(Element.termes.any(Terme.id == actif.id))
+    q = q.strip()[:100]
+    if q:
+        motif = f"%{q}%"
+        requete = requete.where(or_(Element.titre.ilike(motif), Element.sous_titre.ilike(motif),
+                                    Element.description.ilike(motif)))
     total = db.scalar(select(func.count()).select_from(requete.subquery()))
     page = max(1, page)
-    elements = db.scalars(requete.order_by(Element.titre).offset((page - 1) * PAR_PAGE).limit(PAR_PAGE)).all()
+    tri = tri if tri in TRIS else "nom"
+    elements = db.scalars(requete.options(selectinload(Element.termes)).order_by(*TRIS[tri])
+                          .offset((page - 1) * PAR_PAGE).limit(PAR_PAGE)).all()
+    # Nombre de fiches par genre et catégorie, comme les compteurs de l'ancienne liste PHP.
+    par_terme = dict(db.execute(select(element_terme.c.terme_id, func.count())
+                                .join(Terme, Terme.id == element_terme.c.terme_id)
+                                .where(Terme.type_slug == type_slug).group_by(element_terme.c.terme_id)).all())
     return templates.TemplateResponse(request, "liste.html", {
         "groupe": groupe, "type": type_el, "genres": genres, "actif": actif, "elements": elements,
-        "total": total, "page": page, "pages": max(1, -(-total // PAR_PAGE)),
+        "total": total, "page": page, "pages": max(1, -(-total // PAR_PAGE)), "tri": tri, "q": q,
+        "par_terme": par_terme, "total_type": _comptes(db).get(type_slug, 0),
     })
+
+
+TRIS = {"nom": (Element.titre,), "recent": (Element.cree_le.desc(), Element.id.desc())}
 
 
 @app.get("/{groupe_slug}/{type_slug}/{slug}")
@@ -207,7 +208,19 @@ def fiche(request: Request, groupe_slug: str, type_slug: str, slug: str, db: Ses
         raise HTTPException(404)
     groupe, type_el = found
     return templates.TemplateResponse(request, "fiche.html", {
-        "groupe": groupe, "type": type_el, "el": el, "jsonld": jsonld_fiche(el, groupe, type_el)})
+        "groupe": groupe, "type": type_el, "el": el, "vue": vue_fiche(type_slug, el.donnees),
+        "voisins": voisins(db, el), "jsonld": jsonld_fiche(el, groupe, type_el)})
+
+
+def voisins(db: Session, el: Element, n: int = 6) -> tuple:
+    """Fiches de la même catégorie (à défaut du même genre) : le « Voir toutes les … » du PHP, en mieux."""
+    for kind in ("categorie", "genre"):
+        for t in (t for t in el.termes if t.kind == kind):
+            proches = db.scalars(select(Element).where(Element.id != el.id, Element.termes.any(Terme.id == t.id))
+                                 .order_by(Element.titre).limit(n)).all()
+            if proches:
+                return t, proches
+    return None, []
 
 
 SCHEMA_TYPES = {"personnalite": "Person", "localite": "Place", "ecole": "EducationalOrganization",
@@ -217,7 +230,7 @@ SCHEMA_TYPES = {"personnalite": "Person", "localite": "Place", "ecole": "Educati
 
 
 def _image_absolue(image: str | None) -> str | None:
-    return f"{SITE_URL}{image}" if image and image.startswith("/") else image
+    return f"{SITE_URL}{image}" if image and image.startswith("/") else image_url(image)
 
 
 def jsonld_fiche(el: Element, groupe, type_el) -> list[dict]:
@@ -230,15 +243,31 @@ def jsonld_fiche(el: Element, groupe, type_el) -> list[dict]:
         chose["description"] = el.description[:500]
     if el.image:
         chose["image"] = _image_absolue(el.image)
-    liens = [v for k in ("wikipedia_url", "site_web", "linkedin_url", "twitter_url") if (v := d.get(k))]
+    liens = [url for _, url in liens_reseaux(d, set())]
     if liens:
         chose["sameAs"] = liens
     if el.type_slug == "personnalite":
         for cle, prop in (("date_naissance", "birthDate"), ("date_deces", "deathDate"),
-                          ("lieu_naissance", "birthPlace"), ("nationalite", "nationality"),
-                          ("profession", "jobTitle")):
-            if d.get(cle):
+                          ("lieu_naissance", "birthPlace"), ("lieu_deces", "deathPlace"),
+                          ("nationalite", "nationality"), ("profession", "jobTitle"),
+                          ("distinctions", "award")):
+            if isinstance(d.get(cle), str) and d[cle]:
                 chose[prop] = d[cle]
+    else:
+        for cle, prop in (("date_creation_org", "foundingDate"), ("telephone", "telephone"), ("email", "email")):
+            if isinstance(d.get(cle), str) and d[cle]:
+                chose[prop] = d[cle]
+        if el.image:
+            chose["logo"] = _image_absolue(el.image)
+        adresse = {k: d[c] for c, k in (("adresse", "streetAddress"), ("code_postal", "postalCode"),
+                                         ("ville", "addressLocality"), ("region", "addressRegion"),
+                                         ("pays", "addressCountry")) if isinstance(d.get(c), str) and d[c]}
+        if adresse:
+            chose["address"] = {"@type": "PostalAddress", **adresse}
+        try:
+            chose["geo"] = {"@type": "GeoCoordinates", "latitude": float(d["latitude"]), "longitude": float(d["longitude"])}
+        except (KeyError, TypeError, ValueError):
+            pass
     ariane = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": i, "name": nom, "item": f"{SITE_URL}{chemin}"}
         for i, (nom, chemin) in enumerate([("Weball", "/"), (groupe.nom, f"/{groupe.slug}"),

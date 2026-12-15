@@ -12,47 +12,157 @@
       <dl class="sous">{% for k, x in v.items() if x %}<dt>{{ libelle(k) }}</dt><dd>{{ valeur(x) }}</dd>{% endfor %}</dl>
     {%- endif -%}
   {%- elif v is iterable and v is not string and v and v is images -%}
-    <div class="galerie">{% for x in v %}<img src="{{ x }}" alt="" loading="lazy" onerror="this.remove()">{% endfor %}</div>
+    <div class="galerie">{% for x in v %}<a href="{{ x|img }}" target="_blank" rel="noopener"><img src="{{ x|img }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="sansImage(this)"></a>{% endfor %}</div>
   {%- elif v is iterable and v is not string -%}
     <ul>{% for x in v %}<li>{{ valeur(x) }}</li>{% endfor %}</ul>
   {%- elif v is string and v.startswith('http') -%}
-    <a href="{{ v }}" rel="nofollow noopener" target="_blank">{{ v.split('//')[1].split('/')[0].removeprefix('www.') }}</a>
-  {%- else -%}{{ v|date_fr }}{%- endif -%}
+    <a href="{{ v }}" rel="nofollow noopener" target="_blank">{{ v|domaine }}</a>
+  {%- elif v is string -%}{{ v|date_fr }}
+  {%- else -%}{{ v }}{%- endif -%}
+{%- endmacro %}
+{% macro paragraphes(texte) -%}
+  {%- for p in (texte|string).split('\n') if p.strip() %}<p>{{ p }}</p>{% endfor -%}
+{%- endmacro %}
+{% macro titre_item(it) -%}
+  {%- if it.url and it.titre %}<a href="{{ it.url }}" rel="nofollow noopener" target="_blank">{{ it.titre }}</a>
+  {%- elif it.titre %}<strong>{{ it.titre }}</strong>{% endif -%}
+{%- endmacro %}
+{% macro section(s) -%}
+<section class="fiche-section rendu-{{ s.rendu }}" id="{{ s.ancre }}" aria-labelledby="t-{{ s.ancre }}">
+  <h2 id="t-{{ s.ancre }}">{{ s.titre }}</h2>
+  {%- if s.rendu == 'texte' %}{{ paragraphes(s.valeur) }}
+  {%- elif s.rendu == 'coordonnees' %}
+  <dl class="coordonnees">{% for lib, v in s.valeur %}<div><dt>{{ lib }}</dt><dd>{% if 'mail' in lib|lower %}<a href="mailto:{{ v }}">{{ v }}</a>{% elif 'phone' in lib|lower or lib == 'Fax' %}<a href="tel:{{ v|replace(' ', '') }}">{{ v }}</a>{% else %}{{ v|replace('\n', '<br>'|safe) }}{% endif %}</dd></div>{% endfor %}</dl>
+  {%- elif s.rendu == 'citations' %}
+  {% for it in s.items %}<blockquote class="citation"><p>{{ it.titre or it.texte }}</p></blockquote>{% endfor %}
+  {%- elif s.rendu == 'galerie' and s.valeur is iterable and s.valeur is not string and s.valeur is images %}{{ valeur(s.valeur) }}
+  {%- elif s.rendu == 'videos' %}
+  <div class="videos">{% for it in s.items %}<a class="video" href="{{ it.url }}" target="_blank" rel="nofollow noopener"><span class="video-jouer" aria-hidden="true">▶</span><span><strong>{{ it.titre }}</strong>{% if it.meta or it.annee %}<small>{{ ([it.annee] if it.annee else [])|join }}{{ ' · ' if it.annee and it.meta }}{{ it.meta|join(' · ') }}</small>{% endif %}<small class="video-site">{{ it.url|domaine if it.url }}</small></span></a>{% endfor %}</div>
+  {%- elif s.rendu == 'oeuvres' %}
+  <ul class="oeuvres">{% for it in s.items %}<li>{{ titre_item(it) }}{% if it.annee %} <span class="annee">({{ it.annee }})</span>{% endif %}{% if it.meta %}<span class="detail">{{ it.meta|join(' · ') }}</span>{% endif %}{% if it.texte %}<span class="detail">{{ it.texte }}</span>{% endif %}</li>{% endfor %}</ul>
+  {%- elif s.rendu == 'chronologie' %}
+  <ol class="chronologie">{% for it in s.items %}<li><span class="quand">{{ it.annee or '' }}</span><div>{{ titre_item(it) }}{% if it.texte and it.texte != it.titre %}{{ ' ' if it.titre }}{% if it.titre %}<span class="detail">{{ it.texte }}</span>{% else %}{{ it.texte }}{% endif %}{% endif %}{% if it.meta %}<span class="detail">{{ it.meta|join(' · ') }}</span>{% endif %}</div></li>{% endfor %}</ol>
+  {%- elif s.rendu == 'evenements' %}
+  <div class="evenements">{% for it in s.items %}<div class="evenement"><div class="evenement-tete">{{ titre_item(it) }}{% if it.annee %}<span class="pastille">{{ it.annee }}</span>{% endif %}</div>{% if it.texte %}<p>{{ it.texte }}</p>{% endif %}{% if it.meta %}<p class="detail">{{ it.meta|join(' · ') }}</p>{% endif %}</div>{% endfor %}</div>
+  {%- elif s.rendu == 'lieux' %}
+  <ul class="lieux">{% for it in s.items %}<li>{{ titre_item(it) }}{% if it.meta or it.annee %}<span class="detail">{{ ('Depuis ' ~ it.annee ~ (' · ' if it.meta else '')) if it.annee }}{{ it.meta|join(', ') }}</span>{% endif %}{% if it.texte %}<span class="lieu-texte">{{ it.texte }}</span>{% endif %}</li>{% endfor %}</ul>
+  {%- elif s.rendu == 'chiffres' %}
+  <div class="chiffres">{% for it in s.valeur %}{% if it is mapping %}<div class="chiffre"><strong>{{ it.get('valeur') }}</strong><span>{{ it.get('label') or it.get('libelle') }}</span></div>{% endif %}{% endfor %}</div>
+  {%- elif s.rendu == 'direction' %}
+  <ul class="direction">{% for it in s.valeur %}{% if it is mapping %}<li><strong>{{ it.get('nom') }}</strong><span>{{ it.get('poste') or it.get('role') or it.get('fonction') or '' }}</span></li>{% else %}<li><strong>{{ it }}</strong></li>{% endif %}{% endfor %}</ul>
+  {%- elif s.rendu == 'liens' %}
+  <ul class="liens">{% for it in s.items %}<li>{% if it.url %}<a href="{{ it.url }}" rel="nofollow noopener" target="_blank">{{ it.titre or it.url|domaine }}</a> <span class="detail-inline">{{ it.url|domaine }}</span>{% else %}{{ it.titre or it.texte }}{% endif %}</li>{% endfor %}</ul>
+  {%- elif s.rendu == 'tableau' %}
+  <ul class="tableau">{% for it in s.items %}<li>{% if it.annee %}<span class="quand">{{ it.annee }}</span>{% endif %}<div>{{ titre_item(it) }}{% if it.texte %}<span class="detail">{{ it.texte }}</span>{% endif %}{% if it.meta %}<span class="detail">{{ it.meta|join(' · ') }}</span>{% endif %}</div></li>{% endfor %}</ul>
+  {%- else %}{{ valeur(s.valeur) }}{% endif %}
+  {% for titre, texte in s.complement %}<h3>{{ titre }}</h3>{{ paragraphes(texte) }}{% endfor %}
+</section>
 {%- endmacro %}
 {% block title %}{{ el.titre }}{{ ' (' ~ el.sous_titre ~ ')' if el.sous_titre }} · {{ type.nom }} · Weball{% endblock %}
-{% block description %}{{ (el.description or type.description)|striptags|truncate(155, killwords=False, end='…') }}{% endblock %}
+{% block description %}{{ (el.donnees.get('resume') or el.description or type.description)|striptags|truncate(155, killwords=False, end='…') }}{% endblock %}
 {% block og_type %}{{ 'profile' if type.slug == 'personnalite' else 'article' }}{% endblock %}
-{% block og_image %}{% if el.image %}<meta property="og:image" content="{{ el.image if el.image.startswith('http') else SITE_URL ~ el.image }}">{% endif %}{% endblock %}
+{% block og_image %}{% if el.image %}<meta property="og:image" content="{{ el.image|img if el.image.startswith('http') else SITE_URL ~ el.image }}">{% endif %}{% endblock %}
 {% block jsonld %}{% for bloc in jsonld %}<script type="application/ld+json">{{ bloc|tojson_ld|safe }}</script>{% endfor %}{% endblock %}
 {% block contenu %}
-{% set faits = [] %}{% set sections = [] %}
-{% for k, v in el.donnees.items() %}{% if v is string or v is number %}{% do faits.append((k, v)) %}{% else %}{% do sections.append((k, v)) %}{% endif %}{% endfor %}
+<script>
+// Image introuvable : on la retire, et la galerie entière (et son entrée de sommaire) si elle se vide.
+function sansImage(img) {
+  const g = img.closest('.galerie'); img.parentNode.remove();
+  if (g && !g.querySelector('img')) { const s = g.closest('section'); if (s) { document.querySelector('.sommaire a[href="#' + s.id + '"]')?.remove(); s.remove(); } }
+}
+</script>
+{% set presentation = 'Biographie' if type.slug == 'personnalite' else 'Présentation' %}
+{% set sommaire = [('presentation', presentation)] if el.description else [] %}
+{% for s in vue.sections %}{% do sommaire.append((s.ancre, s.titre)) %}{% endfor %}
+{% if vue.carte %}{% do sommaire.append(('carte', 'Carte')) %}{% endif %}
 <div class="page" style="--c: {{ groupe.couleur }}">
   <nav class="ariane" aria-label="Fil d'Ariane"><a href="/">Weball</a><a href="/{{ groupe.slug }}">{{ groupe.nom }}</a><a href="/{{ groupe.slug }}/{{ type.slug }}">{{ type.nom_pluriel }}</a><span>{{ el.titre }}</span></nav>
   <article class="fiche">
-    <header class="fiche-tete">
-      {% if el.image %}<img class="fiche-image" src="{{ el.image }}" alt="{{ el.titre }}" onerror="this.remove()">{% endif %}
+    <header class="fiche-tete {{ 'avec-logo' if type.slug != 'personnalite' }}">
+      {% if el.image %}<img class="fiche-image" src="{{ el.image|img }}" alt="{{ el.titre }}" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
       <div>
-        <p class="surtitre">{{ type.nom }}</p>
+        <p class="surtitre">{{ type.nom }}{% if vue.statut %} <span class="statut statut-{{ el.donnees.get('statut') }}">{{ vue.statut }}</span>{% endif %}</p>
         <h1>{{ el.titre }}</h1>
         {% if el.sous_titre %}<p class="chapo">{{ el.sous_titre }}</p>{% endif %}
-        {% if el.termes %}<p class="termes">{% for t in el.termes %}<a href="/{{ groupe.slug }}/{{ type.slug }}?{{ 'genre' if t.kind == 'genre' else 'categorie' }}={{ t.slug }}">{{ t.nom }}</a>{% endfor %}</p>{% endif %}
+        {% if el.termes %}<p class="termes">{% for t in el.termes %}<a class="terme-{{ t.kind }}" href="/{{ groupe.slug }}/{{ type.slug }}?{{ 'genre' if t.kind == 'genre' else 'categorie' }}={{ t.slug }}">{{ t.nom }}</a>{% endfor %}</p>{% endif %}
+        {% if vue.faits %}
+        <dl class="faits-cles">{% for lib, v, note in vue.faits %}<div><dt>{{ lib }}</dt><dd>{{ v }}{% if note %} <small>({{ note }})</small>{% endif %}</dd></div>{% endfor %}</dl>
+        {% endif %}
+        {% if vue.boutons %}<p class="boutons">{% for nom, url in vue.boutons[:4] %}<a class="bouton {{ 'principal' if loop.first }}" href="{{ url }}" rel="nofollow noopener" target="_blank">{{ nom }}</a>{% endfor %}</p>{% endif %}
       </div>
     </header>
+    {% if sommaire|length > 2 %}
+    <nav class="sommaire" aria-label="Sommaire de la fiche">
+      {% for ancre, titre in sommaire %}<a href="#{{ ancre }}">{{ titre }}</a>{% endfor %}
+    </nav>
+    {% endif %}
     <div class="fiche-corps">
       <div class="fiche-texte">
-        {% if el.description %}{% for p in el.description.split('\n') if p.strip() %}<p>{{ p }}</p>{% endfor %}{% endif %}
-        {% for k, v in sections %}
-        <section class="fiche-section"><h2>{{ libelle(k) }}</h2>{{ valeur(v) }}</section>
-        {% endfor %}
+        {% if el.description %}
+        <section class="fiche-section presentation" id="presentation" aria-label="{{ presentation }}">{{ paragraphes(el.description) }}</section>
+        {% endif %}
+        {% for s in vue.sections %}{{ section(s) }}{% endfor %}
+        {% if vue.carte %}
+        <section class="fiche-section" id="carte" aria-labelledby="t-carte">
+          <h2 id="t-carte">Localisation</h2>
+          {% set lat, lon = vue.carte %}
+          <iframe class="plan" title="Carte : {{ el.titre }}" loading="lazy" referrerpolicy="no-referrer"
+            src="https://www.openstreetmap.org/export/embed.html?bbox={{ lon - 0.01 }}%2C{{ lat - 0.006 }}%2C{{ lon + 0.01 }}%2C{{ lat + 0.006 }}&amp;layer=mapnik&amp;marker={{ lat }}%2C{{ lon }}"></iframe>
+          <p class="detail"><a href="https://www.openstreetmap.org/?mlat={{ lat }}&amp;mlon={{ lon }}#map=16/{{ lat }}/{{ lon }}" target="_blank" rel="noopener">Agrandir la carte</a> · © contributeurs OpenStreetMap</p>
+        </section>
+        {% endif %}
       </div>
-      {% if faits %}
-      <aside class="faits" aria-label="En bref">
-        <h2>En bref</h2>
-        <dl>{% for k, v in faits %}<dt>{{ libelle(k) }}</dt><dd>{{ valeur(v) }}</dd>{% endfor %}</dl>
+      <aside class="cote" aria-label="Informations complémentaires">
+        {% for enc in vue.encadres %}
+        <section class="encadre">
+          <h2>{{ enc.titre }}</h2>
+          {% if enc.lignes and enc.lignes[0][0] %}
+          <dl>{% for lib, v in enc.lignes %}<dt>{{ lib }}</dt><dd>{{ valeur(v) }}</dd>{% endfor %}</dl>
+          {% else %}
+          {% for lib, v in enc.lignes %}<p>{{ valeur(v) }}</p>{% endfor %}
+          {% endif %}
+        </section>
+        {% endfor %}
+        {% if vue.boutons %}
+        <section class="encadre">
+          <h2>Sur le Web</h2>
+          <ul class="liens-web">{% for nom, url in vue.boutons %}<li><a href="{{ url }}" rel="nofollow noopener" target="_blank">{{ nom }}</a><small>{{ url|domaine }}</small></li>{% endfor %}</ul>
+        </section>
+        {% endif %}
+        <section class="encadre">
+          <h2>Classement</h2>
+          <dl>
+            <dt>Groupe</dt><dd><a href="/{{ groupe.slug }}">{{ groupe.nom }}</a></dd>
+            <dt>Type</dt><dd><a href="/{{ groupe.slug }}/{{ type.slug }}">{{ type.nom }}</a></dd>
+            {% for t in el.termes %}<dt>{{ 'Genre' if t.kind == 'genre' else 'Catégorie' }}</dt><dd><a href="/{{ groupe.slug }}/{{ type.slug }}?{{ 'genre' if t.kind == 'genre' else 'categorie' }}={{ t.slug }}">{{ t.nom }}</a></dd>{% endfor %}
+            <dt>Fiche ajoutée le</dt><dd><time datetime="{{ el.cree_le.date().isoformat() }}">{{ el.cree_le.date().isoformat()|date_fr }}</time></dd>
+          </dl>
+        </section>
       </aside>
-      {% endif %}
     </div>
   </article>
+  {% set terme_voisin, proches = voisins %}
+  {% if proches %}
+  <section class="bloc voisins" aria-labelledby="t-voisins">
+    <h2 class="titre-bloc" id="t-voisins">Dans la même catégorie : {{ terme_voisin.nom }}</h2>
+    <div class="cartes">{% for el in proches %}{% include "_carte.html" %}{% endfor %}</div>
+    <p><a class="bouton" href="/{{ groupe.slug }}/{{ type.slug }}?{{ 'genre' if terme_voisin.kind == 'genre' else 'categorie' }}={{ terme_voisin.slug }}">Voir toutes les fiches « {{ terme_voisin.nom }} »</a></p>
+  </section>
+  {% endif %}
 </div>
+<script>
+// Sommaire : met en évidence la section en cours de lecture (comme les onglets de l'ancienne fiche).
+(() => {
+  const liens = [...document.querySelectorAll('.sommaire a')];
+  if (!liens.length || !('IntersectionObserver' in window)) return;
+  const parId = new Map(liens.map(a => [decodeURIComponent(a.hash.slice(1)), a]));
+  const obs = new IntersectionObserver(entrees => entrees.forEach(e => {
+    if (!e.isIntersecting) return;
+    liens.forEach(a => a.removeAttribute('aria-current'));
+    const a = parId.get(e.target.id);
+    if (a) a.setAttribute('aria-current', 'location');
+  }), {rootMargin: '-25% 0px -65% 0px'});
+  parId.forEach((_, id) => { const s = document.getElementById(id); if (s) obs.observe(s); });
+})();
+</script>
 {% endblock %}
