@@ -87,13 +87,14 @@ def _interne() -> str:
     return os.environ.get("WEBALL_INES_API_URL", "http://ines-backend:8000").rstrip("/") + "/api/oidc"
 
 
-def url_autorisation(session: dict, redirect_uri: str, suite: str = "/") -> str:
+def url_autorisation(session: dict, redirect_uri: str, suite: str = "/", creer: bool = False) -> str:
+    """`creer` ouvre directement la création de compte WAO (prompt=create, OIDC)."""
     etat, verif = secrets.token_urlsafe(24), secrets.token_urlsafe(48)
     session["sso"] = {"etat": etat, "verif": verif, "redirect": redirect_uri, "suite": suite}
     defi = base64.urlsafe_b64encode(hashlib.sha256(verif.encode()).digest()).rstrip(b"=").decode()
     return _issuer() + "/authorize?" + urlencode({
         "client_id": os.environ.get("INES_OIDC_CLIENT_ID"), "redirect_uri": redirect_uri, "response_type": "code",
-        "scope": "openid email profile", "state": etat, "code_challenge": defi, "code_challenge_method": "S256"})
+        "scope": "openid email profile", "state": etat, "code_challenge": defi, "code_challenge_method": "S256"} | ({"prompt": "create"} if creer else {}))
 
 
 def identite(session: dict, params) -> tuple[dict, str]:
