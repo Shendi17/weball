@@ -1,9 +1,12 @@
 """Application Weball : l'annuaire de l'écosystème WAO (FastAPI + Jinja2 rendu côté serveur)."""
+from dataclasses import replace
+from hashlib import sha1
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 import json
 import os
+import re
 
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -11,16 +14,23 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from . import ines
+from . import arbre, ines
 from .catalogue import OUTILS
-from .fiches import image_url, libelle, liens_reseaux, vue_fiche
-from .db import Element, Terme, element_terme, make_session_factory
+from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
+from .db import Base, Element, Terme, element_categorie, element_terme, element_type, make_session_factory
 
 ICI = Path(__file__).parent
 # Noms, descriptions et couleurs lus dans l'arborescence INES au démarrage (catalogue local sinon).
-GROUPES = ines.charger_groupes()
+def _nom_lisible(nom: str) -> str:
+    """INES écrit les groupes en capitales (« CLASSEUR ») : on les affiche en minuscules accentuées."""
+    return nom.capitalize() if nom.isupper() else nom
+
+
+GROUPES = tuple(replace(g, nom=_nom_lisible(g.nom)) for g in ines.charger_groupes())
 GROUPES_PAR_SLUG = {g.slug: g for g in GROUPES}
 TYPES_PAR_SLUG = {t.slug: (g, t) for g in GROUPES for t in g.types}
+# Catégories (niveaux 3 à 5) de la matrice ACTIVE, lues dans INES au démarrage (repli local sinon).
+ARBRE = arbre.charger_arbre()
 
 
 def groupe_et_type(groupe_slug: str, type_slug: str):
@@ -40,8 +50,14 @@ for dossier in ("photos", "logos"):
         app.mount(f"/{dossier}", StaticFiles(directory=PUBLIC / dossier), name=dossier)
 templates = Jinja2Templates(directory=ICI / "templates")
 templates.env.globals.update(GROUPES=GROUPES, OUTILS=OUTILS)
+# Les fichiers statiques sont mis en cache 30 jours : l'empreinte du contenu dans l'URL force
+# le navigateur à reprendre la nouvelle feuille de style après chaque mise en ligne.
+_EMPREINTES = {f.name: sha1(f.read_bytes()).hexdigest()[:10] for f in (ICI / "static").iterdir() if f.is_file()}
+templates.env.globals["statique"] = lambda nom: f"/static/{nom}?v={_EMPREINTES.get(nom, '0')}"
+templates.env.tests["logo"] = lambda u: bool(u) and (u.lower().split("?")[0].endswith(".svg") or "logo" in u.lower())
 
 engine, SessionLocal = make_session_factory()
+Base.metadata.create_all(engine)  # crée seulement les tables manquantes (liens catégories et types)
 
 
 def get_db():
@@ -50,7 +66,36 @@ def get_db():
 
 
 def _comptes(db: Session) -> dict[str, int]:
-    return dict(db.execute(select(Element.type_slug, func.count()).group_by(Element.type_slug)).all())
+    """Fiches par type, types secondaires compris."""
+    comptes = dict(db.execute(select(Element.type_slug, func.count()).group_by(Element.type_slug)).all())
+    for t, n in db.execute(select(element_type.c.type_slug, func.count()).group_by(element_type.c.type_slug)):
+        comptes[t] = comptes.get(t, 0) + n
+    return comptes
+
+
+def dans_type(type_slug: str):
+    """Fiches du type, en type principal ou secondaire (une fiche peut avoir plusieurs types)."""
+    return or_(Element.type_slug == type_slug,
+               Element.id.in_(select(element_type.c.element_id).where(element_type.c.type_slug == type_slug)))
+
+
+def comptes_categories(db: Session, type_slug: str) -> dict[str, int]:
+    """Fiches par catégorie de l'arbre, sous-catégories comprises."""
+    liens: dict[str, set] = {}
+    for el_id, cat in db.execute(select(element_categorie.c.element_id, element_categorie.c.categorie_slug)
+                                 .where(element_categorie.c.type_slug == type_slug)):
+        liens.setdefault(cat, set()).add(el_id)
+    comptes = {}
+
+    def compter(c):
+        ids = set(liens.get(c.slug, ()))
+        for e in c.enfants:
+            ids |= compter(e)
+        comptes[c.slug] = len(ids)
+        return ids
+    for c in ARBRE.get(type_slug, ()):
+        compter(c)
+    return comptes
 
 
 def url_fiche(el: Element) -> str:
@@ -68,19 +113,6 @@ def canonique(request: Request) -> str:
 
 
 templates.env.globals.update(url_fiche=url_fiche, canonique=canonique, SITE_URL=SITE_URL)
-MOIS = ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
-        "octobre", "novembre", "décembre")
-
-
-def date_fr(v):
-    """2024-03-09 → 9 mars 2024 ; laisse le reste intact."""
-    if isinstance(v, str) and len(v) == 10 and v[4] == v[7] == "-" and v[:4].isdigit():
-        a, m, j = v.split("-")
-        if 1 <= int(m) <= 12 and int(j):
-            return f"{int(j)} {MOIS[int(m) - 1]} {int(a)}"
-    return v
-
-
 templates.env.globals["libelle"] = libelle
 templates.env.tests["images"] = lambda v: all(
     isinstance(x, str) and x.startswith("http") and x.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "webp", "gif", "svg")
@@ -124,6 +156,10 @@ def sitemap(db: Session = Depends(get_db)):
     for g in GROUPES:
         urls.append(f"{SITE_URL}/{g.slug}")
         urls += [f"{SITE_URL}/{g.slug}/{t.slug}" for t in g.types]
+    for g in GROUPES:
+        for t in g.types:
+            comptes = comptes_categories(db, t.slug)
+            urls += [f"{SITE_URL}/{g.slug}/{t.slug}/categorie/{c}" for c, n in comptes.items() if n]
     lignes = db.execute(select(Element.type_slug, Element.slug, Element.modifie_le)
                         .where(Element.type_slug.in_(TYPES_PAR_SLUG))).all()
     corps = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
@@ -158,13 +194,33 @@ def groupe_ou_ancien_type(request: Request, slug: str, db: Session = Depends(get
 @app.get("/{groupe_slug}/{type_slug}")
 def liste(request: Request, groupe_slug: str, type_slug: str, genre: str = "", categorie: str = "",
           page: int = 1, tri: str = "nom", q: str = "", db: Session = Depends(get_db)):
+    return _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db)
+
+
+@app.get("/{groupe_slug}/{type_slug}/categorie/{rubrique}")
+def liste_categorie(request: Request, groupe_slug: str, type_slug: str, rubrique: str,
+                    page: int = 1, tri: str = "nom", q: str = "", db: Session = Depends(get_db)):
+    return _liste(request, groupe_slug, type_slug, "", "", page, tri, q, db, rubrique=rubrique)
+
+
+def _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, rubrique=""):
     found = groupe_et_type(groupe_slug, type_slug)
     if not found:
         raise HTTPException(404)
     groupe, type_el = found
+    categories = ARBRE.get(type_slug, ())
+    chemin = None
+    if rubrique:
+        chemin = arbre.chemin(categories, rubrique)
+        if not chemin:
+            raise HTTPException(404)
     genres = db.scalars(select(Terme).where(Terme.type_slug == type_slug, Terme.kind == "genre")
                         .options(selectinload(Terme.enfants)).order_by(Terme.ordre, Terme.nom)).all()
-    requete = select(Element).where(Element.type_slug == type_slug)
+    requete = select(Element).where(dans_type(type_slug))
+    if chemin:
+        requete = requete.where(Element.id.in_(
+            select(element_categorie.c.element_id).where(element_categorie.c.type_slug == type_slug,
+                                                         element_categorie.c.categorie_slug.in_(arbre.descendants(chemin[-1])))))
     actif = None
     if categorie or genre:
         actif = db.scalar(select(Terme).where(Terme.type_slug == type_slug,
@@ -191,7 +247,28 @@ def liste(request: Request, groupe_slug: str, type_slug: str, genre: str = "", c
         "groupe": groupe, "type": type_el, "genres": genres, "actif": actif, "elements": elements,
         "total": total, "page": page, "pages": max(1, -(-total // PAR_PAGE)), "tri": tri, "q": q,
         "par_terme": par_terme, "total_type": _comptes(db).get(type_slug, 0),
+        "jsonld": jsonld_liste(request, groupe, type_el, actif, elements, total, chemin),
+        "categories": categories, "chemin": chemin, "par_categorie": comptes_categories(db, type_slug),
     })
+
+
+def jsonld_liste(request: Request, groupe, type_el, actif, elements, total, rubriques=None) -> list[dict]:
+    """Page de collection : liste des fiches affichées et fil d'Ariane."""
+    url = canonique(request)
+    nom = f"{actif.nom} : {type_el.nom_pluriel}" if actif else type_el.nom_pluriel
+    base = f"/{groupe.slug}/{type_el.slug}"
+    chemin = [("Weball", "/"), (groupe.nom, f"/{groupe.slug}"), (type_el.nom_pluriel, base)]
+    if rubriques:
+        nom = f"{rubriques[-1].nom} : {type_el.nom_pluriel}"
+        chemin += [(c.nom, f"{base}/categorie/{c.slug}") for c in rubriques]
+    page = {"@context": "https://schema.org", "@type": "CollectionPage", "@id": url, "url": url, "name": nom,
+            "description": type_el.description, "inLanguage": "fr",
+            "mainEntity": {"@type": "ItemList", "numberOfItems": total, "itemListElement": [
+                {"@type": "ListItem", "position": i, "url": f"{SITE_URL}{url_fiche(el)}", "name": el.titre}
+                for i, el in enumerate(elements, start=1)]}}
+    ariane = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i, "name": n, "item": f"{SITE_URL}{c}"} for i, (n, c) in enumerate(chemin, start=1)]}
+    return [page, ariane]
 
 
 TRIS = {"nom": (Element.titre,), "recent": (Element.cree_le.desc(), Element.id.desc())}
@@ -205,11 +282,64 @@ def fiche(request: Request, groupe_slug: str, type_slug: str, slug: str, db: Ses
     el = db.scalar(select(Element).where(Element.type_slug == type_slug, Element.slug == slug)
                    .options(selectinload(Element.termes)))
     if not el:
+        # Fiche rangée aussi dans ce type : une seule URL, celle de son type principal.
+        el = db.scalar(select(Element).where(Element.slug == slug, dans_type(type_slug)))
+        if el and el.type_slug in TYPES_PAR_SLUG:
+            return RedirectResponse(url_fiche(el), status_code=301)
         raise HTTPException(404)
     groupe, type_el = found
     return templates.TemplateResponse(request, "fiche.html", {
-        "groupe": groupe, "type": type_el, "el": el, "vue": vue_fiche(type_slug, el.donnees),
-        "voisins": voisins(db, el), "jsonld": jsonld_fiche(el, groupe, type_el)})
+        "groupe": groupe, "type": type_el, "el": el, "vue": vue_fiche(type_slug, el.donnees, el.sous_titre),
+        "voisins": voisins(db, el), "jsonld": jsonld_fiche(el, groupe, type_el), "seo": seo_fiche(el, type_el),
+        "rangements": rangements(db, el)})
+
+
+def rangements(db: Session, el: Element) -> list[tuple]:
+    """Où la fiche est rangée : [(groupe, type, [chemin de catégories]), ...], type principal en tête."""
+    types = [el.type_slug] + list(db.scalars(select(element_type.c.type_slug)
+                                             .where(element_type.c.element_id == el.id)))
+    cats = db.execute(select(element_categorie.c.type_slug, element_categorie.c.categorie_slug)
+                      .where(element_categorie.c.element_id == el.id)).all()
+    sortie = []
+    for t in dict.fromkeys(types):
+        if t not in TYPES_PAR_SLUG:
+            continue
+        g, ty = TYPES_PAR_SLUG[t]
+        chemins = [c for c in (arbre.chemin(ARBRE.get(t, ()), cs) for tt, cs in cats if tt == t) if c]
+        sortie.append((g, ty, chemins))
+    return sortie
+
+
+def _coupe(texte: str, n: int) -> str:
+    texte = " ".join((texte or "").split())
+    return texte if len(texte) <= n else texte[:n - 1].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
+
+
+def seo_fiche(el: Element, type_el) -> dict:
+    """Titre (≈ 60 caractères) et description (≈ 155) écrits pour les résultats de recherche."""
+    d = el.donnees or {}
+    qualite = el.sous_titre or next((t.nom for t in el.termes if t.kind == "categorie"), None) \
+        or next((t.nom for t in el.termes), None)
+    suffixe = {"personnalite": "biographie, dates, œuvres", "autorite": "coordonnées, dirigeants, chiffres clés"
+               }.get(el.type_slug, type_el.nom.lower())
+    titre = f"{el.titre} ({qualite}) : {suffixe}" if qualite else f"{el.titre} : {suffixe}"
+    if len(titre) > 62:
+        titre = f"{el.titre} : {suffixe}" if len(f"{el.titre} : {suffixe}") <= 62 else el.titre
+    faits = []
+    if el.type_slug == "personnalite":
+        if d.get("date_naissance"):
+            faits.append(f"naissance : {date_fr(d['date_naissance'])}" + (f" à {d['lieu_naissance']}" if d.get("lieu_naissance") else ""))
+        if d.get("date_deces"):
+            faits.append(f"décès : {date_fr(d['date_deces'])}" + (f" à {d['lieu_deces']}" if d.get("lieu_deces") else ""))
+    else:
+        lieu = ", ".join(str(d[k]) for k in ("ville", "pays") if d.get(k))
+        if lieu:
+            faits.append(lieu)
+        if d.get("dirigeant"):
+            faits.append(f"dirigeant : {d['dirigeant']}")
+    tete = f"{el.titre}" + (f", {el.sous_titre.lower()}" if el.sous_titre else "") + (f" ({', '.join(faits)})" if faits else "") + ". "
+    texte = d.get("resume") or el.description or type_el.description
+    return {"titre": titre, "description": _coupe(tete + (texte or ""), 158)}
 
 
 def voisins(db: Session, el: Element, n: int = 6) -> tuple:
@@ -224,9 +354,9 @@ def voisins(db: Session, el: Element, n: int = 6) -> tuple:
 
 
 SCHEMA_TYPES = {"personnalite": "Person", "localite": "Place", "ecole": "EducationalOrganization",
-                "autorite": "Organization", "entite": "Organization", "banque": "BankOrCreditUnion",
+                "autorite": "Organization", "entite": "Thing", "banque": "Organization", "marche": "Product",
                 "media": "Organization", "boutique": "Store", "publication": "CreativeWork",
-                "formation": "Course", "plateforme": "WebSite"}
+                "formation": "Course", "plateforme": "WebSite", "reseau": "WebSite"}
 
 
 def _image_absolue(image: str | None) -> str | None:
@@ -238,7 +368,9 @@ def jsonld_fiche(el: Element, groupe, type_el) -> list[dict]:
     d = el.donnees or {}
     url = f"{SITE_URL}{url_fiche(el)}"
     chose = {"@context": "https://schema.org", "@type": SCHEMA_TYPES.get(el.type_slug, "Thing"),
-             "@id": url, "url": url, "name": el.titre}
+             "@id": url, "url": url, "name": el.titre, "mainEntityOfPage": url,
+             "dateModified": el.modifie_le.date().isoformat() if el.modifie_le else None}
+    chose = {k: v for k, v in chose.items() if v}
     if el.description:
         chose["description"] = el.description[:500]
     if el.image:
@@ -247,10 +379,13 @@ def jsonld_fiche(el: Element, groupe, type_el) -> list[dict]:
     if liens:
         chose["sameAs"] = liens
     if el.type_slug == "personnalite":
-        for cle, prop in (("date_naissance", "birthDate"), ("date_deces", "deathDate"),
-                          ("lieu_naissance", "birthPlace"), ("lieu_deces", "deathPlace"),
-                          ("nationalite", "nationality"), ("profession", "jobTitle"),
-                          ("distinctions", "award")):
+        for cle, prop in (("date_naissance", "birthDate"), ("date_deces", "deathDate")):
+            if isinstance(d.get(cle), str) and re.fullmatch(r"\d{4}(-\d{2}){0,2}", d[cle]):
+                chose[prop] = d[cle]  # ISO 8601 seulement (pas « 44 av. J.-C. »)
+        for cle, prop in (("lieu_naissance", "birthPlace"), ("lieu_deces", "deathPlace")):
+            if isinstance(d.get(cle), str) and d[cle]:
+                chose[prop] = {"@type": "Place", "name": d[cle]}
+        for cle, prop in (("nationalite", "nationality"), ("profession", "jobTitle"), ("distinctions", "award")):
             if isinstance(d.get(cle), str) and d[cle]:
                 chose[prop] = d[cle]
     else:

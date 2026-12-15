@@ -143,7 +143,22 @@ def date_fr(v):
     d = _date(v) if isinstance(v, str) else None
     if d:
         return f"{'1er' if d.day == 1 else d.day} {MOIS[d.month - 1]} {d.year}"
+    if isinstance(v, str) and len(v) == 7 and v[4] == "-" and v[:4].isdigit() and v[5:].isdigit() and 1 <= int(v[5:]) <= 12:
+        return f"{MOIS[int(v[5:]) - 1]} {int(v[:4])}"  # date connue au mois près
     return v
+
+
+def annee(v) -> int | None:
+    """Année d'une date '1912-06-23', '1912' ou '44 av. J.-C.' (négative)."""
+    if not isinstance(v, str) or not v.strip():
+        return None
+    t = v.strip()
+    try:
+        if t.endswith("av. J.-C."):
+            return -int(t.split()[0])
+        return int(t[:4]) if t[:4].isdigit() else None
+    except ValueError:
+        return None
 
 
 def age(debut, fin=None) -> int | None:
@@ -270,13 +285,21 @@ def vue_personnalite(d: dict, pris: set) -> VueFiche:
     faits = []
     pris.update({"statut", "titre", "profession"})
     naissance, deces = d.get("date_naissance"), d.get("date_deces")
+    statut = STATUTS.get(d.get("statut"))
+    # Sans date de décès, une personne née il y a plus de 110 ans n'est pas « vivante » :
+    # l'ancienne base mettait ce statut par défaut. On n'affiche alors ni statut ni âge.
+    douteux = vide(deces) and annee(naissance) is not None and date.today().year - annee(naissance) > 110
+    if douteux and d.get("statut") == "vivant":
+        statut = None
     if not vide(naissance):
-        a = age(naissance, deces if not vide(deces) else None)
-        note = None if a is None or not vide(deces) else f"{a} ans"
-        faits.append(("Naissance", date_fr(naissance), note))
+        a = age(naissance) if vide(deces) and not douteux else None
+        faits.append(("Naissance", date_fr(naissance), f"{a} ans" if a is not None else None))
     faits += _faits(d, (("lieu_naissance", "Lieu de naissance"),), pris)
     if not vide(deces):
         a = age(naissance, deces) if not vide(naissance) else None
+        if a is None and annee(naissance) is not None and annee(deces) is not None:
+            n = annee(deces) - annee(naissance)
+            a = f"environ {n}" if 0 < n < 130 else None
         faits.append(("Décès", date_fr(deces), f"à {a} ans" if a is not None else None))
     faits += _faits(d, (("lieu_deces", "Lieu de décès"), ("cause_deces", "Cause du décès"),
                         ("nationalite", "Nationalité")), pris)
@@ -291,12 +314,14 @@ def vue_personnalite(d: dict, pris: set) -> VueFiche:
         src = d["sources"] if isinstance(d["sources"], list) else [d["sources"]]
         encadres.append(Encadre("Sources et références", [(None, s) for s in src]))
         pris.add("sources")
-    return VueFiche(faits, STATUTS.get(d.get("statut")), boutons, sections, encadres, None)
+    return VueFiche(faits, statut, boutons, sections, encadres, None)
 
 
 def vue_autorite(d: dict, pris: set) -> VueFiche:
     faits = _faits(d, (("dirigeant", "Dirigeant"), ("date_creation_org", "Création"), ("effectifs", "Effectifs"),
                        ("chiffre_affaires", "Chiffre d'affaires"), ("secteur", "Secteur"), ("domaine", "Domaine")), pris)
+    # Le secteur sert déjà de sous-titre sous le nom : pas besoin de le répéter.
+    faits = [f for f in faits if not (f[0] in ("Secteur", "Domaine") and f[1] == d.get("_sous_titre"))]
     lieu = ", ".join(str(d[k]) for k in ("ville", "pays") if not vide(d.get(k)))
     if lieu:
         faits.append(("Siège", lieu, None))
@@ -355,11 +380,11 @@ def vue_generique(d: dict, pris: set) -> VueFiche:
 
 
 VUES = {"personnalite": vue_personnalite, "autorite": vue_autorite}
-CHAMPS_CACHES = {"resume", "statut"}
+CHAMPS_CACHES = {"resume", "statut", "_sous_titre"}
 
 
-def vue_fiche(type_slug: str, donnees: dict) -> VueFiche:
-    d = donnees or {}
+def vue_fiche(type_slug: str, donnees: dict, sous_titre: str | None = None) -> VueFiche:
+    d = {**(donnees or {}), "_sous_titre": sous_titre}
     pris = set(CHAMPS_CACHES)
     vue = VUES.get(type_slug, vue_generique)(d, pris)
     # Le reste : rien ne se perd. Valeurs simples dans « En bref », structures en fin de fiche.

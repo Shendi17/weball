@@ -32,45 +32,47 @@ def _t(slug, nom, pluriel, description):
 
 
 GROUPES: tuple[Groupe, ...] = (
+    # Ordre de la matrice ACTIVE d'INES : le Guide est au centre, comme ACTION dans OCTAVE.
+    # Chaque type est le jumeau de la branche OCTAVE de même rang (décision d'Anthony, 15/12/2026).
     Groupe("classeur", "Classeur", "profil", "#3b5bdb",
-           "Qui et quoi : les personnes, autorités, organisations et lieux.", (
-               _t("personnalite", "Personnalité", "Personnalités", "Artistes, penseurs, inventeurs, figures historiques et contemporaines."),
-               _t("autorite", "Autorité", "Autorités", "Institutions, administrations, entreprises et organismes de référence."),
-               _t("annuaire", "Annuaire", "Annuaires", "Répertoires de contacts, professionnels et services."),
-               _t("entite", "Entité", "Entités", "Sociétés, associations et structures de toute nature."),
-               _t("localite", "Localité", "Localités", "Villes, régions, pays et lieux remarquables."),
+           "Qui et quoi : les personnes, les organisations, les êtres et les lieux.", (
+               _t("personnalite", "Personnalité", "Personnalités", "Personnes physiques : artistes, penseurs, inventeurs, figures historiques et contemporaines."),
+               _t("autorite", "Autorité", "Autorités", "Personnes morales : entreprises, institutions, collectivités, associations et organisations internationales."),
+               _t("annuaire", "Annuaire", "Annuaires", "Tous les annuaires du Web : ressources humaines, entreprises, professionnels, services."),
+               _t("entite", "Entité", "Entités", "Êtres, objets, réalités et essences : êtres vivants terrestres, marins, aériens, domestiques ou sauvages."),
+               _t("localite", "Localité", "Localités", "Lieux : espace, pays, territoires terrestres et marins, villes et espaces virtuels."),
            )),
     Groupe("collection", "Collection", "ressource", "#0c8599",
-           "Avec quoi : les outils, services, plateformes et réseaux.", (
-               _t("instrument", "Instrument", "Instruments", "Outils, logiciels et instruments utiles."),
-               _t("office", "Office", "Offices", "Services, bureaux et guichets."),
-               _t("plateforme", "Plateforme", "Plateformes", "Sites, applications et plateformes en ligne."),
-               _t("banque", "Banque", "Banques", "Banques, néobanques et services financiers."),
-               _t("reseau", "Réseau", "Réseaux", "Réseaux sociaux, professionnels et communautés."),
-           )),
-    Groupe("registre", "Registre", "indication", "#7048e8",
-           "Pour savoir : publications, archives, écoles, médias et formations.", (
-               _t("publication", "Publication", "Publications", "Livres, revues, articles et études."),
-               _t("archive", "Archive", "Archives", "Fonds documentaires et archives."),
-               _t("ecole", "École", "Écoles", "Écoles, universités et organismes d'enseignement."),
-               _t("media", "Média", "Médias", "Presse, radio, télévision, podcasts et chaînes."),
-               _t("formation", "Formation", "Formations", "Cours, cursus et formations en ligne ou sur place."),
-           )),
-    Groupe("selection", "Sélection", "produit", "#e8590c",
-           "Pour obtenir : annonces, catalogues, marchés, boutiques et adhésions.", (
-               _t("annonce", "Annonce", "Annonces", "Petites annonces, offres et demandes."),
-               _t("catalogue", "Catalogue", "Catalogues", "Catalogues de produits et de services."),
-               _t("marche", "Marché", "Marchés", "Marchés, foires et places de marché."),
-               _t("boutique", "Boutique", "Boutiques", "Boutiques physiques et en ligne."),
-               _t("adhesion", "Adhésion", "Adhésions", "Abonnements, adhésions et cotisations."),
+           "Avec quoi : machines, établissements, infrastructures, banques et réseaux.", (
+               _t("instrument", "Instrument", "Instruments", "Machines et outils : logiciels, véhicules, distributeurs, matériel et équipements."),
+               _t("office", "Office", "Offices", "Établissements : commerces, services publics, lieux de culture, d'hébergement ou de production."),
+               _t("plateforme", "Plateforme", "Plateformes", "Infrastructures : numérique, énergie, transport, eau, industrie."),
+               _t("banque", "Banque", "Banques", "Banques institutionnelles et banques de données : images, vidéos, sons, icônes, polices, modèles."),
+               _t("reseau", "Réseau", "Réseaux", "Sites web, blogs, vlogs, réseaux sociaux et plateformes communautaires."),
            )),
     Groupe("guide", "Guide", "action", "#2f9e44",
            "Pour agir : projets, carrières, disciplines, concours et campagnes.", (
-               _t("projet", "Projet", "Projets", "Projets, initiatives et chantiers."),
-               _t("carriere", "Carrière", "Carrières", "Métiers, parcours et offres d'emploi."),
-               _t("discipline", "Discipline", "Disciplines", "Sports, arts, sciences et pratiques."),
-               _t("concours", "Concours", "Concours", "Concours, prix et compétitions."),
-               _t("campagne", "Campagne", "Campagnes", "Campagnes, causes et mobilisations."),
+               _t("projet", "Projet", "Projets", "Vie personnelle : s'organiser, réserver, communiquer, publier, participer."),
+               _t("carriere", "Carrière", "Carrières", "Proposer, créer, gérer, utiliser, consulter : métiers, parcours et offres d'emploi."),
+               _t("discipline", "Discipline", "Disciplines", "Mission de vie : faire, être, avoir, devenir, transmettre."),
+               _t("concours", "Concours", "Concours", "Vie professionnelle : annoncer, louer, ouvrir un compte, investir, acheter et vendre."),
+               _t("campagne", "Campagne", "Campagnes", "S'informer : enseigner, lire, suivre, télécharger, approuver."),
+           )),
+    Groupe("registre", "Registre", "indication", "#7048e8",
+           "Pour savoir : publications, archives, écoles, médias et formations.", (
+               _t("publication", "Publication", "Publications", "Presse : actualités, journaux d'information, interviews, reportages."),
+               _t("archive", "Archive", "Archives", "Documentation : e-books, documents administratifs, fonds documentaires."),
+               _t("ecole", "École", "Écoles", "Ressources pédagogiques : livres, cours, manuels, encyclopédies, outils linguistiques."),
+               _t("media", "Média", "Médias", "Multimédia : vidéos, images, sons, films et reportages."),
+               _t("formation", "Formation", "Formations", "Formations, cursus, stages, événements et certifications."),
+           )),
+    Groupe("selection", "Sélection", "produit", "#e8590c",
+           "Pour obtenir : séances, prestations, marchandises, produits numériques et pass.", (
+               _t("annonce", "Annonce", "Annonces", "Séances : billetterie, location, consultation, sessions et expériences."),
+               _t("catalogue", "Catalogue", "Catalogues", "Prestations : coaching, thérapie, installation, création, expertise."),
+               _t("marche", "Marché", "Marchés", "Marchandises des places de marché : alimentation, vêtements, équipement, électronique, mobilier."),
+               _t("boutique", "Boutique", "Boutiques", "Produits numériques : e-books, e-formations, audio, vidéo, logiciels et applications."),
+               _t("adhesion", "Adhésion", "Adhésions", "Pass : accès, abonnements, licences, adhésions et forfaits."),
            )),
 )
 

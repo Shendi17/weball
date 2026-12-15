@@ -38,6 +38,19 @@ Photos : `python -m tools.reparer_images` remplace les vignettes Wikimedia intro
 dossier ou largeur non standard) par la bonne, ou par l'image de l'article Wikipédia. À relancer après
 chaque import.
 
+Personnalités : `python -m tools.completer_wikidata` (ajouter `--essai` pour voir sans enregistrer)
+corrige les dates de naissance et de décès, les lieux et le statut d'après Wikidata. L'ancienne base
+marquait tout le monde « vivant » et inventait des dates au 1er janvier. À relancer après chaque import.
+
+Arbre des catégories : sous chacun des 25 types, jusqu'à 3 niveaux de catégories (matrice ACTIVE).
+L'arbre se modifie seulement dans INES ; Weball le lit au démarrage sur `/api/active-matrix/tree`
+(`weball/arbre.py`). Sans réponse d'INES, il utilise `weball/arbre_repli.json`, tiré des branches
+de la matrice OCTAVE jumelle. Pages : `/<groupe>/<type>/categorie/<slug>`. Une fiche peut être
+rangée dans plusieurs types : son URL reste celle de son type principal. `python -m tools.classer_fiches`
+range les fiches existantes (autorités selon leur statut juridique, personnalités selon leur ancien
+genre ; à relancer après chaque import). Décisions et correspondance ACTIVE ↔ OCTAVE : doc
+« Weball : classer tout ce qui existe dans les 5 Classes » et, côté INES, PREMICE §9.1 bis.
+
 Synchro INES : avec `WEBALL_INES_API_URL=http://ines-backend:8080`, Weball lit au démarrage les nœuds
 `weball-<slug>` de l'arborescence INES (noms et descriptions des groupes et types).
 Sans INES joignable, il garde `weball/catalogue.py`.
@@ -52,7 +65,9 @@ Tests : `pytest -q`
    et choisir le mot de passe de la base.
 2. Base et données : `bash python/deploy/import.sh /chemin/weball_contenu.sql` (crée la base `weball`
    dans `ines-postgres` si besoin, puis importe l'export sans comptes), puis
-   `docker exec weball-web python -m tools.reparer_images` une fois le conteneur lancé.
+   `docker exec weball-web python -m tools.reparer_images` et
+   `docker exec weball-web python -m tools.completer_wikidata` et
+   `docker exec weball-web python -m tools.classer_fiches` une fois le conteneur lancé.
 3. Conteneur : `docker compose -p weball -f python/deploy/docker-compose.yml --env-file python/deploy/.env up -d --build`.
 4. DNS, certificat et vhost : suivre l'en-tête de `python/deploy/nginx-weball.conf`.
 5. Vérifier `https://weball.weballone.com/` puis `/sitemap.xml`, et déclarer le sitemap dans Google Search Console.
