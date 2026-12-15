@@ -58,13 +58,19 @@ def depuis_repli(chemin: Path = REPLI) -> dict[str, tuple[Categorie, ...]]:
     return {slug: _categories(t["categories"], 3) for slug, t in donnees.items()}
 
 
+SOURCE = "repli"  # « ines » quand le dernier chargement vient d'INES (affiché dans /admin)
+
+
 def charger_arbre(url: str = INES_API_URL, timeout: float = 3) -> dict[str, tuple[Categorie, ...]]:
+    global SOURCE
+    SOURCE = "repli"
     if url:
         try:
             with urlopen(Request(f"{url.rstrip('/')}/api/active-matrix/tree",
                                  headers={"Accept": "application/json"}), timeout=timeout) as r:
                 arbre = depuis_ines(json.load(r))
             if any(arbre.values()):
+                SOURCE = "ines"
                 return arbre
             log.warning("Matrice ACTIVE d'INES sans catégories, arbre de repli utilisé")
         except Exception as e:  # INES indisponible : le site ne tombe jamais à cause d'INES

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Administration · Weball{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block contenu %}
+<div class="page">
+  <header class="tete-page" style="--c: var(--accent)">
+    <p class="surtitre">Administration</p>
+    <h1>Tableau de bord</h1>
+    <p class="chapo">Arbre des catégories lu depuis : <strong>{{ arbre_source }}</strong>. Il se modifie dans INES.</p>
+  </header>
+  <div class="tableau">
+    <div class="chiffres">
+      <div class="chiffre"><b>{{ total }}</b><span>fiches publiées</span></div>
+      <a class="chiffre" href="/moderation" style="--c: #d97706"><b>{{ pstats.get('en_attente', 0) }}</b><span>propositions à relire</span></a>
+      <a class="chiffre" href="/moderation?statut=acceptee" style="--c: #15803d"><b>{{ pstats.get('acceptee', 0) }}</b><span>acceptées</span></a>
+      <div class="chiffre" style="--c: #7c3aed"><b>{{ contributeurs }}</b><span>membres contributeurs</span></div>
+      <div class="chiffre" style="--c: #b42318"><b>{{ sans_cat }}</b><span>fiches sans catégorie</span></div>
+    </div>
+    <p class="raccourcis">
+      <a class="bouton principal" style="--c: var(--accent)" href="/moderation">Modérer les propositions</a>
+      <a class="bouton" href="{{ INES_URL }}/arborescence/matrice" rel="noopener">Arbre ACTIVE dans INES</a>
+      <a class="bouton" href="{{ INES_URL }}/arborescence/fiches" rel="noopener">Fiches dans INES</a>
+      <a class="bouton" href="{{ INES_URL }}/admin/items?source=weball" rel="noopener">Items Weball dans INES</a>
+      <a class="bouton" href="/sitemap.xml">Sitemap</a>
+    </p>
+    <div class="panneaux">
+      <section class="panneau">
+        <h2>Fiches par Classe</h2>
+        <ul>{% for g, n in par_groupe %}<li><a href="/{{ g.slug }}" style="color: {{ g.couleur }}; font-weight: 700">{{ g.nom }}</a><small>{{ n }} fiche{{ 's' if n > 1 }} · {{ g.types|selectattr('slug', 'in', comptes)|list|length }}/5 types remplis</small></li>{% endfor %}</ul>
+      </section>
+      <section class="panneau">
+        <h2>Dernières propositions</h2>
+        {% if props %}<ul>{% for p in props %}<li><span>{{ p.titre }} <small>· {{ p.auteur_nom or '?' }}</small></span>
+          <span class="statut statut-{{ p.statut }}">{{ {'en_attente': 'En attente', 'acceptee': 'Publiée', 'refusee': 'Refusée'}[p.statut] }}</span></li>{% endfor %}</ul>
+        {% else %}<p>Aucune proposition pour l'instant.</p>{% endif %}
+      </section>
+      <section class="panneau">
+        <h2>À classer</h2>
+        {% if a_classer %}<ul>{% for el in a_classer %}<li><a href="{{ url_fiche(el) }}">{{ el.titre }}</a><small>{{ el.type_slug }}</small></li>{% endfor %}</ul>
+        <p><small>Fiches sans catégorie de l'arbre ACTIVE. Pour les ranger : <code>python -m tools.classer_fiches</code>, ou ajouter la catégorie qui manque dans INES.</small></p>
+        {% else %}<p>Toutes les fiches sont rangées.</p>{% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

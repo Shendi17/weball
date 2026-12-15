@@ -194,11 +194,76 @@ templates.env.globals["membre_de"] = membre_de
 
 
 @app.get("/connexion")
-def connexion(request: Request, suite: str = "/"):
+def connexion(request: Request, suite: str = "/espace", creer: int = 0):
     if not membres.sso_actif():
         return _page(request, "membres.html", {"vue": "indisponible"}, 503)
-    url = membres.url_autorisation(session_de(request), f"{SITE_URL}/auth/ines/callback", suite)
+    if membre_de(request):
+        return _redirige(request, suite if suite.startswith("/") and not suite.startswith("//") else "/espace")
+    url = membres.url_autorisation(session_de(request), f"{SITE_URL}/auth/ines/callback", suite, creer=bool(creer))
     return _redirige(request, url)
+
+
+@app.get("/inscription")
+def inscription(request: Request):
+    return _redirige(request, "/connexion?creer=1&suite=/espace")
+
+
+INES_URL = os.environ.get("WEBALL_INES_PUBLIC_URL", "https://ines.weballone.com").rstrip("/")
+templates.env.globals.update(INES_URL=INES_URL, est_moderateur=lambda r: membres.est_moderateur(membre_de(r)))
+
+
+@app.get("/espace")
+def espace(request: Request, db: Session = Depends(get_db)):
+    """Tableau de bord du membre : ses propositions et les raccourcis pour contribuer."""
+    membre = membre_de(request)
+    if not membre:
+        return _redirige(request, "/connexion?suite=/espace")
+    props = db.scalars(select(Proposition).where(Proposition.auteur_sub == membre["sub"])
+                       .order_by(Proposition.cree_le.desc())).all()
+    stats = {s: sum(p.statut == s for p in props) for s in ("en_attente", "acceptee", "refusee")}
+    return _page(request, "espace.html", {"props": props[:8], "stats": stats, "total": len(props),
+                                          "elements": _elements_de(db, props[:8])})
+
+
+@app.get("/admin")
+def admin(request: Request, db: Session = Depends(get_db)):
+    """Tableau de bord admin : contenu, propositions, fiches à classer, liens vers INES."""
+    if not membres.est_moderateur(membre_de(request)):
+        if not membre_de(request):
+            return _redirige(request, "/connexion?suite=/admin")
+        raise HTTPException(403)
+    comptes = _comptes(db)
+    par_groupe = [(g, sum(comptes.get(t.slug, 0) for t in g.types)) for g in GROUPES]
+    total = db.scalar(select(func.count()).select_from(Element).where(Element.type_slug.in_(TYPES_PAR_SLUG)))
+    ranges = select(element_categorie.c.element_id)
+    sans_cat_q = select(Element).where(Element.type_slug.in_([t for t in TYPES_PAR_SLUG if ARBRE.get(t)]),
+                                       Element.id.not_in(ranges))
+    sans_cat = db.scalar(select(func.count()).select_from(sans_cat_q.subquery()))
+    a_classer = db.scalars(sans_cat_q.order_by(Element.modifie_le.desc()).limit(12)).all()
+    props = db.scalars(select(Proposition).order_by(Proposition.cree_le.desc()).limit(8)).all()
+    pstats = dict(db.execute(select(Proposition.statut, func.count()).group_by(Proposition.statut)).all())
+    contributeurs = db.scalar(select(func.count(func.distinct(Proposition.auteur_sub))))
+    return _page(request, "admin.html", {
+        "par_groupe": par_groupe, "total": total, "sans_cat": sans_cat, "a_classer": a_classer,
+        "props": props, "pstats": pstats, "contributeurs": contributeurs, "comptes": comptes,
+        "elements": _elements_de(db, props), "arbre_source": "INES" if arbre.SOURCE == "ines" else "copie locale"})
+
+
+@app.get("/api/fiches.json")
+def api_fiches(db: Session = Depends(get_db)):
+    """Liste publique des fiches (données publiques seulement), lue par INES (/arborescence/fiches)."""
+    noms = {(t.slug, c): nom.strip("\u2003") for _, ts in _choix_types() for t, cs in ts for c, nom in cs}
+    cats: dict[int, list] = {}
+    for el_id, t, c in db.execute(select(element_categorie)):
+        cats.setdefault(el_id, []).append({"type": t, "slug": c, "nom": noms.get((t, c), c)})
+    fiches = []
+    for el in db.scalars(select(Element).where(Element.type_slug.in_(TYPES_PAR_SLUG)).order_by(Element.titre)):
+        g, t = TYPES_PAR_SLUG[el.type_slug]
+        fiches.append({"id": el.id, "titre": el.titre, "sous_titre": el.sous_titre, "url": SITE_URL + url_fiche(el),
+                       "image": _image_absolue(el.image), "groupe": {"slug": g.slug, "nom": g.nom},
+                       "type": {"slug": t.slug, "nom": t.nom}, "fiche_ines": g.fiche_ines,
+                       "categories": cats.get(el.id, []), "modifie_le": el.modifie_le.isoformat()})
+    return {"total": len(fiches), "fiches": fiches}
 
 
 @app.get("/auth/ines/callback")

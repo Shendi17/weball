@@ -325,3 +325,50 @@ html { scroll-behavior: smooth; }
 .note { margin: .5rem 0 0; color: var(--doux); font-style: italic; }
 .pied-contribuer { margin: 0 0 1rem; }
 .pied-contribuer a { margin-right: 1rem; }
+
+/* En-tête : connexion, inscription et menu du compte (comme Tony Alpha, MPS, DIGITA) */
+.compte { margin-left: auto; display: flex; align-items: center; gap: .6rem; }
+.lien-connexion { font-weight: 600; font-size: .92rem; text-decoration: none; color: var(--encre); padding: .4rem .5rem; }
+.lien-connexion:hover { color: var(--accent); }
+.bouton-inscription { font-weight: 600; font-size: .92rem; text-decoration: none; color: #fff; background: var(--accent);
+  padding: .45rem 1rem; border-radius: 999px; }
+.bouton-inscription:hover { filter: brightness(.92); }
+.menu-compte { position: relative; }
+.menu-compte summary { list-style: none; display: flex; align-items: center; gap: .5rem; cursor: pointer; font-weight: 600;
+  padding: .2rem .7rem .2rem .2rem; border: 1.5px solid var(--ligne); border-radius: 999px; background: var(--carte); }
+.menu-compte summary::-webkit-details-marker { display: none; }
+.menu-compte summary::after { content: "▾"; font-size: .75rem; color: var(--doux); }
+.avatar { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--encre);
+  color: var(--papier); font-weight: 700; font-size: .9rem; flex: none; }
+.avatar.grand { width: 2.6rem; height: 2.6rem; font-size: 1.1rem; }
+.menu-compte-liste { position: absolute; right: 0; top: calc(100% + .5rem); z-index: 50; width: 17rem; background: var(--carte);
+  border: 1.5px solid var(--ligne); border-radius: var(--rayon); box-shadow: 0 12px 32px rgba(20, 33, 61, .14); padding: .4rem; }
+.menu-compte-liste a { display: block; padding: .5rem .7rem; border-radius: 8px; text-decoration: none; color: var(--encre); font-size: .95rem; }
+.menu-compte-liste a:hover { background: var(--papier); }
+.menu-compte-liste a.fort { font-weight: 700; }
+.menu-compte-liste a.danger { color: #b42318; }
+.menu-compte-liste hr { border: 0; border-top: 1px solid var(--ligne); margin: .3rem 0; }
+.menu-compte-tete { display: flex; gap: .7rem; align-items: center; padding: .6rem .7rem .7rem; }
+.menu-compte-tete div { min-width: 0; }
+.menu-compte-tete b, .menu-compte-tete small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-compte-tete small { color: var(--doux); }
+.badge-admin { display: inline-block; margin-top: .25rem; font-size: .72rem; font-weight: 700; padding: .05rem .5rem;
+  border-radius: 999px; background: #fde7d9; color: #9a3412; }
+@media (max-width: 680px) { .prenom { display: none; } .menu-compte summary { padding-right: .5rem; } }
+
+/* Tableaux de bord */
+.tableau { display: grid; gap: 1.5rem; }
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; }
+.chiffre { background: var(--carte); border: 1.5px solid var(--ligne); border-radius: var(--rayon); padding: .9rem 1rem;
+  text-decoration: none; color: var(--encre); border-top: 4px solid var(--c, var(--encre)); }
+.chiffre b { display: block; font: 700 1.9rem/1.1 var(--serif); }
+.chiffre span { color: var(--doux); font-size: .9rem; }
+a.chiffre:hover { border-color: var(--c, var(--encre)); }
+.panneaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1rem; align-items: start; }
+.panneau { background: var(--carte); border: 1.5px solid var(--ligne); border-radius: var(--rayon); padding: 1rem 1.2rem; }
+.panneau h2 { font-size: 1.15rem; margin: 0 0 .6rem; }
+.panneau ul { list-style: none; padding: 0; margin: 0; }
+.panneau li { padding: .45rem 0; border-top: 1px solid var(--ligne); display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; }
+.panneau li:first-child { border-top: 0; }
+.panneau li small { color: var(--doux); white-space: nowrap; }
+.raccourcis { display: flex; flex-wrap: wrap; gap: .5rem; }

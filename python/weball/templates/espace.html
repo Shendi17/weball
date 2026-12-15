@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Mon espace · Weball{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block contenu %}
+<div class="page">
+  <header class="tete-page" style="--c: var(--accent)">
+    <p class="surtitre">Mon espace</p>
+    <h1>Bonjour {{ (membre.nom or '').split(' ')[0] }}</h1>
+    <p class="chapo">Proposez des fiches et des corrections : l'équipe Weball les relit avant publication.</p>
+  </header>
+  <div class="tableau">
+    <div class="chiffres">
+      <a class="chiffre" href="/mes-propositions"><b>{{ total }}</b><span>propositions envoyées</span></a>
+      <a class="chiffre" href="/mes-propositions" style="--c: #d97706"><b>{{ stats.en_attente }}</b><span>en attente</span></a>
+      <a class="chiffre" href="/mes-propositions" style="--c: #15803d"><b>{{ stats.acceptee }}</b><span>publiées</span></a>
+      <a class="chiffre" href="/mes-propositions" style="--c: #b42318"><b>{{ stats.refusee }}</b><span>refusées</span></a>
+    </div>
+    <p class="raccourcis"><a class="bouton principal" style="--c: var(--accent)" href="/proposer">Proposer une fiche</a>
+      <a class="bouton" href="/mes-propositions">Toutes mes propositions</a>
+      <a class="bouton" href="{{ INES_URL }}/settings" rel="noopener">Mon compte WAO</a>
+      {% if moderateur %}<a class="bouton" href="/admin">Administration</a>{% endif %}</p>
+    <div class="panneaux">
+      <section class="panneau">
+        <h2>Mes dernières propositions</h2>
+        {% if props %}<ul>{% for p in props %}<li><span>{% if p.statut == 'acceptee' and p.element_id in elements %}<a href="{{ url_fiche(elements[p.element_id]) }}">{{ p.titre }}</a>{% else %}{{ p.titre }}{% endif %}</span>
+          <span class="statut statut-{{ p.statut }}">{{ {'en_attente': 'En attente', 'acceptee': 'Publiée', 'refusee': 'Refusée'}[p.statut] }}</span></li>{% endfor %}</ul>
+        {% else %}<p>Vous n'avez encore rien proposé. Une personnalité, une entreprise, un lieu manque ? <a href="/proposer">Proposez-le</a>.</p>{% endif %}
+      </section>
+      <section class="panneau">
+        <h2>Comment ça marche</h2>
+        <ol>
+          <li>Choisissez le type et la catégorie de la fiche.</li>
+          <li>Écrivez une présentation claire, avec vos sources (Wikipédia, site officiel).</li>
+          <li>L'équipe relit : la fiche est publiée, ou vous recevez une note.</li>
+        </ol>
+        <p>Une erreur sur une fiche ? Utilisez le lien « Proposer une correction » en bas de son encadré Classement.</p>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

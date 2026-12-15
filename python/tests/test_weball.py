@@ -284,3 +284,39 @@ def test_propositions_des_membres(monkeypatch):
     assert "née à Londres" not in client.get("/classeur/personnalite/ada-lovelace").text
     csrf = connecter("membre-1")
     assert "Refusée" in client.get("/mes-propositions").text and "Source ?" in client.get("/mes-propositions").text
+
+
+def test_entete_espaces_et_api(monkeypatch):
+    """Boutons Connexion / Inscription, menu du compte, tableaux de bord membre et admin, API des fiches."""
+    from fastapi.responses import Response
+    from weball import membres
+    monkeypatch.setenv("WEBALL_MODERATEURS", "modo-1")
+    client, Session = _client()
+    accueil = client.get("/").text
+    assert 'class="lien-connexion"' in accueil and 'href="/inscription"' in accueil and "<details class=\"menu-compte\"" not in accueil
+    monkeypatch.setenv("INES_OIDC_CLIENT_ID", "weball")
+    monkeypatch.setenv("INES_OIDC_CLIENT_SECRET", "x")
+    loc = client.get("/connexion?creer=1", follow_redirects=False).headers["location"]
+    assert "prompt=create" in loc and "/authorize?" in loc
+    assert client.get("/espace", follow_redirects=False).headers["location"] == "/connexion?suite=/espace"
+
+    def connecter(sub):
+        tmp = Response()
+        membres.ecrire_session(tmp, {"membre": {"sub": sub, "email": f"{sub}@exemple.fr", "nom": "Ada Test"}}, https=False)
+        client.cookies.clear()
+        client.cookies.set(membres.COOKIE, tmp.headers["set-cookie"].split(";")[0].split("=", 1)[1])
+
+    connecter("membre-1")
+    page = client.get("/espace").text
+    assert "Bonjour Ada" in page and "<details class=\"menu-compte\"" in page and "Administration" not in page
+    assert client.get("/admin").status_code == 403
+    connecter("modo-1")
+    page = client.get("/admin").text
+    assert "Tableau de bord" in page and "fiches publiées" in page
+    assert 'href="/admin"' in client.get("/").text
+    with Session() as db:
+        db.add(Element(type_slug="personnalite", slug="ada", titre="Ada", donnees={}))
+        db.commit()
+    data = client.get("/api/fiches.json").json()
+    f = next(x for x in data["fiches"] if x["titre"] == "Ada")
+    assert f["groupe"]["slug"] == "classeur" and f["url"].endswith("/classeur/personnalite/ada") and f["fiche_ines"]
