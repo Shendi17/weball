@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Modération · Weball{% endblock %}
+{% block robots %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block contenu %}
+<div class="page page-etroite">
+  <header class="tete-page" style="--c: var(--accent)"><p class="surtitre">Équipe Weball</p><h1>Propositions à relire</h1></header>
+  <nav class="rubriques" aria-label="Statut">{% for s, nom in [('en_attente', 'En attente'), ('acceptee', 'Acceptées'), ('refusee', 'Refusées')] %}<a href="?statut={{ s }}" {% if s == statut %}aria-current="true"{% endif %}>{{ nom }}</a>{% endfor %}</nav>
+  {% for p in props %}{% set g, t = types[p.type_slug] %}{% set cible = elements.get(p.element_id) %}
+  <article class="proposition">
+    <p class="surtitre">{{ g.nom }} › {{ t.nom }}{% if p.categorie_slug %} › {{ noms_cat.get((p.type_slug, p.categorie_slug), p.categorie_slug) }}{% endif %}
+      · {{ 'Correction de ' if cible and cible.source_table != 'proposition' else 'Nouvelle fiche' }}{% if cible and cible.source_table != 'proposition' %}<a href="{{ url_fiche(cible) }}">{{ cible.titre }}</a>{% endif %}</p>
+    <h2>{{ p.titre }}</h2>
+    {% if p.sous_titre %}<p><em>{{ p.sous_titre }}</em></p>{% endif %}
+    {% for para in p.description.split('\n') if para.strip() %}<p>{{ para }}</p>{% endfor %}
+    <ul class="liens">{% for lib, u in [('Image', p.image), ('Site', p.site_web), ('Wikipédia', p.wikipedia_url)] if u %}<li>{{ lib }} : <a href="{{ u }}" rel="nofollow noopener noreferrer" target="_blank">{{ u }}</a></li>{% endfor %}</ul>
+    <p><small>Proposée le {{ p.cree_le.strftime('%d/%m/%Y à %H:%M') }} UTC par {{ p.auteur_nom or '?' }} ({{ p.auteur_email }})</small></p>
+    {% if p.statut == 'en_attente' %}
+    <form class="formulaire en-ligne" method="post" action="/moderation/{{ p.id }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input name="note" maxlength="1000" placeholder="Note pour le membre (facultatif)" aria-label="Note pour le membre">
+      <button class="bouton principal" name="action" value="accepter">Accepter et publier</button>
+      <button class="bouton" name="action" value="refuser">Refuser</button>
+    </form>
+    {% elif p.note_moderation %}<p class="note">{{ p.note_moderation }}</p>{% endif %}
+  </article>
+  {% else %}<div class="vide-message"><p>Rien à relire.</p></div>{% endfor %}
+</div>
+{% endblock %}

@@ -11,13 +11,17 @@ import re
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import func, or_, select
+from datetime import UTC, datetime
+from urllib.parse import parse_qs, quote
+
+from slugify import slugify
+from sqlalchemy import func, insert, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from . import arbre, ines
+from . import arbre, ines, membres
 from .catalogue import OUTILS
 from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
-from .db import Base, Element, Terme, element_categorie, element_terme, element_type, make_session_factory
+from .db import Base, Element, Proposition, Terme, element_categorie, element_terme, element_type, make_session_factory
 
 ICI = Path(__file__).parent
 # Noms, descriptions et couleurs lus dans l'arborescence INES au démarrage (catalogue local sinon).
@@ -145,9 +149,219 @@ def recherche(request: Request, q: str = "", db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, "recherche.html", {"q": q, "resultats": resultats})
 
 
+# --- Membres : connexion WAO, propositions de fiches, modération -----------------------------
+# Un membre connecté avec son compte WAO (INES) propose une fiche ou une correction ; un
+# modérateur (WEBALL_MODERATEURS) l'accepte, ce qui publie la fiche, ou la refuse.
+HTTPS = SITE_URL.startswith("https")
+MAX_EN_ATTENTE = 10  # propositions en attente par membre
+
+
+def session_de(request: Request) -> dict:
+    if "weball_session" not in request.scope:
+        request.scope["weball_session"] = membres.lire_session(request.cookies.get(membres.COOKIE))
+    return request.scope["weball_session"]
+
+
+def membre_de(request: Request) -> dict | None:
+    return session_de(request).get("membre")
+
+
+def _page(request, gabarit, contexte, status=200):
+    session = session_de(request)
+    contexte = {"membre": membre_de(request), "csrf": membres.jeton_csrf(session),
+                "moderateur": membres.est_moderateur(membre_de(request)), **contexte}
+    r = templates.TemplateResponse(request, gabarit, contexte, status_code=status)
+    membres.ecrire_session(r, session, HTTPS)
+    return r
+
+
+def _redirige(request, url):
+    r = RedirectResponse(url, status_code=303)
+    membres.ecrire_session(r, session_de(request), HTTPS)
+    return r
+
+
+async def _formulaire(request: Request) -> dict[str, str]:
+    corps = (await request.body()).decode("utf-8", "replace")
+    return {k: v[0].strip() for k, v in parse_qs(corps, keep_blank_values=True).items()}
+
+
+def _url_ok(u: str) -> bool:
+    return not u or (re.fullmatch(r"https?://[^\s<>\"']+", u) is not None and len(u) <= 500)
+
+
+templates.env.globals["membre_de"] = membre_de
+
+
+@app.get("/connexion")
+def connexion(request: Request, suite: str = "/"):
+    if not membres.sso_actif():
+        return _page(request, "membres.html", {"vue": "indisponible"}, 503)
+    url = membres.url_autorisation(session_de(request), f"{SITE_URL}/auth/ines/callback", suite)
+    return _redirige(request, url)
+
+
+@app.get("/auth/ines/callback")
+def retour_ines(request: Request):
+    session = session_de(request)
+    try:
+        membre, suite = membres.identite(session, request.query_params)
+    except membres.SSOError as e:
+        return _page(request, "membres.html", {"vue": "erreur", "erreur": str(e)}, 400)
+    session["membre"] = membre
+    session.pop("csrf", None)  # nouveau jeton après connexion
+    return _redirige(request, suite)
+
+
+@app.get("/deconnexion")
+def deconnexion(request: Request):
+    request.scope["weball_session"] = {}
+    return _redirige(request, "/")
+
+
+def _choix_types():
+    """[(groupe, [(type, [(slug catégorie, nom avec retrait)])])] pour les listes du formulaire."""
+    def aplatir(cats, prof=0):
+        for c in cats:
+            yield c.slug, " " * prof + c.nom
+            yield from aplatir(c.enfants, prof + 1)
+    return [(g, [(t, list(aplatir(ARBRE.get(t.slug, ())))) for t in g.types]) for g in GROUPES]
+
+
+@app.get("/proposer")
+def proposer(request: Request, type: str = "", fiche: str = "", db: Session = Depends(get_db)):
+    if not membre_de(request):
+        return _redirige(request, "/connexion?suite=" + quote(str(request.url.path) + ("?" + request.url.query if request.url.query else ""), safe=""))
+    el = db.get(Element, int(fiche)) if fiche.isdigit() else None
+    valeurs = {"type": el.type_slug if el else type, "fiche": str(el.id) if el else ""}
+    if el:
+        valeurs.update(titre=el.titre, sous_titre=el.sous_titre or "", description=el.description or "",
+                       image=el.image if (el.image or "").startswith("http") else "",
+                       site_web=(el.donnees or {}).get("site_web", ""), wikipedia_url=(el.donnees or {}).get("wikipedia_url", ""))
+    return _page(request, "proposer.html", {"choix": _choix_types(), "v": valeurs, "el": el, "erreurs": []})
+
+
+@app.post("/proposer")
+async def proposer_envoi(request: Request, db: Session = Depends(get_db)):
+    membre, session = membre_de(request), session_de(request)
+    if not membre:
+        return _redirige(request, "/connexion?suite=/proposer")
+    v = await _formulaire(request)
+    if not membres.csrf_valide(session, v.get("csrf", "")):
+        raise HTTPException(400, "Formulaire expiré, merci de recharger la page.")
+    el = db.get(Element, int(v["fiche"])) if v.get("fiche", "").isdigit() else None
+    type_slug = el.type_slug if el else v.get("type", "")
+    erreurs = []
+    if type_slug not in TYPES_PAR_SLUG:
+        erreurs.append("Choisissez le type de la fiche.")
+    cats = {c for c, _ in next((cs for g, ts in _choix_types() for t, cs in ts if t.slug == type_slug), [])}
+    if v.get("categorie") and v["categorie"] not in cats:
+        erreurs.append("Cette catégorie n'existe pas pour ce type.")
+    if not 2 <= len(v.get("titre", "")) <= 300:
+        erreurs.append("Le nom doit faire entre 2 et 300 caractères.")
+    if not 30 <= len(v.get("description", "")) <= 8000:
+        erreurs.append("La présentation doit faire entre 30 et 8 000 caractères.")
+    if len(v.get("sous_titre", "")) > 300:
+        erreurs.append("Le sous-titre doit faire au plus 300 caractères.")
+    for champ, nom in (("image", "de l'image"), ("site_web", "du site"), ("wikipedia_url", "Wikipédia")):
+        if not _url_ok(v.get(champ, "")):
+            erreurs.append(f"L'adresse {nom} doit commencer par http:// ou https://.")
+    en_attente = db.scalar(select(func.count()).select_from(Proposition).where(
+        Proposition.auteur_sub == membre["sub"], Proposition.statut == "en_attente"))
+    if en_attente >= MAX_EN_ATTENTE:
+        erreurs.append(f"Vous avez déjà {MAX_EN_ATTENTE} propositions en attente : merci d'attendre leur validation.")
+    if erreurs:
+        return _page(request, "proposer.html", {"choix": _choix_types(), "v": v, "el": el, "erreurs": erreurs}, 422)
+    db.add(Proposition(type_slug=type_slug, categorie_slug=v.get("categorie") or None, element_id=el.id if el else None,
+                       titre=v["titre"], sous_titre=v.get("sous_titre") or None, description=v["description"],
+                       image=v.get("image") or None, site_web=v.get("site_web") or None,
+                       wikipedia_url=v.get("wikipedia_url") or None, auteur_sub=membre["sub"],
+                       auteur_email=membre["email"], auteur_nom=membre.get("nom")))
+    db.commit()
+    return _redirige(request, "/mes-propositions?merci=1")
+
+
+@app.get("/mes-propositions")
+def mes_propositions(request: Request, merci: int = 0, db: Session = Depends(get_db)):
+    membre = membre_de(request)
+    if not membre:
+        return _redirige(request, "/connexion?suite=/mes-propositions")
+    props = db.scalars(select(Proposition).where(Proposition.auteur_sub == membre["sub"])
+                       .order_by(Proposition.cree_le.desc())).all()
+    return _page(request, "membres.html", {"vue": "mes", "props": props, "merci": merci,
+                                           "elements": _elements_de(db, props)})
+
+
+def _elements_de(db, props) -> dict:
+    ids = {p.element_id for p in props if p.element_id}
+    return {e.id: e for e in db.scalars(select(Element).where(Element.id.in_(ids)))} if ids else {}
+
+
+@app.get("/moderation")
+def moderation(request: Request, statut: str = "en_attente", db: Session = Depends(get_db)):
+    if not membres.est_moderateur(membre_de(request)):
+        if not membre_de(request):
+            return _redirige(request, "/connexion?suite=/moderation")
+        raise HTTPException(403)
+    statut = statut if statut in ("en_attente", "acceptee", "refusee") else "en_attente"
+    props = db.scalars(select(Proposition).where(Proposition.statut == statut)
+                       .order_by(Proposition.cree_le.desc()).limit(200)).all()
+    noms_cat = {(t.slug, c): nom.strip("\u2003") for _, ts in _choix_types() for t, cs in ts for c, nom in cs}
+    return _page(request, "moderation.html", {"props": props, "statut": statut, "types": TYPES_PAR_SLUG,
+                                              "noms_cat": noms_cat, "elements": _elements_de(db, props)})
+
+
+def publier(db: Session, p: Proposition) -> Element:
+    """Applique une proposition acceptée : crée la fiche, ou corrige la fiche existante."""
+    el = db.get(Element, p.element_id) if p.element_id else None
+    if el is None:
+        base = slugify(p.titre)[:180] or "fiche"
+        slug, n = base, 2
+        while db.scalar(select(Element.id).where(Element.type_slug == p.type_slug, Element.slug == slug)):
+            slug, n = f"{base}-{n}", n + 1
+        el = Element(type_slug=p.type_slug, slug=slug, titre=p.titre, donnees={}, source_table="proposition",
+                     source_id=p.id)
+        db.add(el)
+    else:
+        el.titre = p.titre
+    el.sous_titre, el.description = p.sous_titre or el.sous_titre, p.description
+    if p.image:
+        el.image = p.image
+    donnees = dict(el.donnees or {})
+    donnees.update({k: getattr(p, k) for k in ("site_web", "wikipedia_url") if getattr(p, k)})
+    el.donnees = donnees
+    db.flush()
+    if p.categorie_slug and not db.execute(select(element_categorie).where(
+            element_categorie.c.element_id == el.id, element_categorie.c.type_slug == el.type_slug,
+            element_categorie.c.categorie_slug == p.categorie_slug)).first():
+        db.execute(insert(element_categorie).values(element_id=el.id, type_slug=el.type_slug,
+                                                    categorie_slug=p.categorie_slug))
+    p.element_id = el.id
+    return el
+
+
+@app.post("/moderation/{prop_id}")
+async def moderer(request: Request, prop_id: int, db: Session = Depends(get_db)):
+    if not membres.est_moderateur(membre_de(request)):
+        raise HTTPException(403)
+    v = await _formulaire(request)
+    if not membres.csrf_valide(session_de(request), v.get("csrf", "")):
+        raise HTTPException(400, "Formulaire expiré, merci de recharger la page.")
+    p = db.get(Proposition, prop_id)
+    if not p or p.statut != "en_attente" or v.get("action") not in ("accepter", "refuser"):
+        raise HTTPException(404)
+    if v["action"] == "accepter":
+        publier(db, p)
+    p.statut = "acceptee" if v["action"] == "accepter" else "refusee"
+    p.note_moderation = v.get("note") or None
+    p.traite_le = datetime.now(UTC).replace(tzinfo=None)
+    db.commit()
+    return _redirige(request, "/moderation")
+
+
 @app.get("/robots.txt", response_class=PlainTextResponse)
 def robots():
-    return f"User-agent: *\nDisallow: /recherche\nSitemap: {SITE_URL}/sitemap.xml\n"
+    return f"User-agent: *\nDisallow: /recherche\nDisallow: /proposer\nDisallow: /mes-propositions\nDisallow: /moderation\nDisallow: /connexion\nSitemap: {SITE_URL}/sitemap.xml\n"
 
 
 @app.get("/sitemap.xml")

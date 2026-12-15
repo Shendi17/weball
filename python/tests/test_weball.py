@@ -227,3 +227,60 @@ def test_arbre_active_et_types_multiples():
     assert "noindex" in client.get("/classeur/entite/categorie/marin").text  # catégorie vide
     assert client.get("/classeur/entite/categorie/inconnue").status_code == 404
     assert "/classeur/autorite/categorie/etablissement-public</loc>" in client.get("/sitemap.xml").text
+
+
+def test_propositions_des_membres(monkeypatch):
+    """Un membre WAO propose une fiche puis une correction ; un modérateur les publie."""
+    from weball import membres
+    from weball.db import Proposition, element_categorie
+    monkeypatch.setenv("WEBALL_MODERATEURS", "modo-1")
+    client, Session = _client()
+    assert client.get("/proposer", follow_redirects=False).headers["location"].startswith("/connexion?suite=")
+    assert client.get("/moderation", follow_redirects=False).status_code == 303
+
+    def connecter(sub):
+        from fastapi.responses import Response
+        tmp = Response()
+        membres.ecrire_session(tmp, {"membre": {"sub": sub, "email": f"{sub}@exemple.fr", "nom": sub}}, https=False)
+        client.cookies.clear()
+        client.cookies.set(membres.COOKIE, tmp.headers["set-cookie"].split(";")[0].split("=", 1)[1])
+        r = client.get("/proposer")
+        client.cookies.clear()
+        client.cookies.set(membres.COOKIE, r.cookies[membres.COOKIE])  # session avec son jeton anti-CSRF
+        return r.text.split('name="csrf" value="')[1].split('"')[0]
+
+    csrf = connecter("membre-1")
+    base = {"csrf": csrf, "type": "personnalite", "categorie": "artiste", "titre": "Ada Lovelace",
+            "description": "Mathématicienne anglaise, autrice du premier programme informatique publié."}
+    assert client.post("/proposer", data={**base, "description": "court"}).status_code == 422
+    assert client.post("/proposer", data={**base, "csrf": "faux"}).status_code == 400
+    assert client.post("/proposer", data={**base, "image": "javascript:alert(1)"}).status_code == 422
+    r = client.post("/proposer", data=base, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/mes-propositions?merci=1"
+    assert "En attente" in client.get("/mes-propositions").text
+    assert client.get("/moderation").status_code == 403  # pas modérateur
+    assert client.get("/classeur/personnalite/ada-lovelace").status_code == 404  # pas encore publiée
+
+    csrf = connecter("modo-1")
+    page = client.get("/moderation").text
+    assert "Ada Lovelace" in page and "membre-1@exemple.fr" in page
+    with Session() as db:
+        pid = db.query(Proposition).one().id
+    client.post(f"/moderation/{pid}", data={"csrf": csrf, "action": "accepter"})
+    fiche = client.get("/classeur/personnalite/ada-lovelace").text
+    assert "premier programme" in fiche and "membre-1" not in fiche
+    with Session() as db:
+        el = db.query(Element).filter_by(slug="ada-lovelace").one()
+        assert db.execute(element_categorie.select()).first().categorie_slug == "artiste"
+    # Correction d'une fiche existante : mêmes URL et slug, texte remplacé après validation
+    csrf = connecter("membre-1")
+    assert "Proposer une correction" in fiche
+    client.post("/proposer", data={"csrf": csrf, "fiche": el.id, "titre": "Ada Lovelace",
+                                   "description": "Mathématicienne et pionnière de l'informatique, née à Londres en 1815."})
+    csrf = connecter("modo-1")
+    with Session() as db:
+        pid = db.query(Proposition).filter_by(statut="en_attente").one().id
+    client.post(f"/moderation/{pid}", data={"csrf": csrf, "action": "refuser", "note": "Source ?"})
+    assert "née à Londres" not in client.get("/classeur/personnalite/ada-lovelace").text
+    csrf = connecter("membre-1")
+    assert "Refusée" in client.get("/mes-propositions").text and "Source ?" in client.get("/mes-propositions").text
