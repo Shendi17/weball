@@ -1,5 +1,9 @@
+{% set etiquette = (el.termes|selectattr('kind', 'equalto', 'categorie')|first) or (el.termes|first) if el.termes else None %}
+{% set extrait = el.donnees.get('resume') or el.description %}
 <a class="carte" href="{{ url_fiche(el) }}">
-  <span class="carte-visuel"><span class="initiale" aria-hidden="true">{{ el.titre[:1] }}</span>{% if el.image %}<img src="{{ el.image }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}</span>
+  <span class="carte-visuel"><span class="initiale" aria-hidden="true">{{ el.titre[:1] }}</span>{% if el.image %}<img src="{{ el.image|img }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}</span>
+  {% if etiquette %}<span class="carte-etiquette">{{ etiquette.nom }}</span>{% endif %}
   <span class="carte-titre">{{ el.titre }}</span>
   {% if el.sous_titre %}<span class="carte-sous-titre">{{ el.sous_titre }}</span>{% endif %}
+  {% if extrait and not compacte|default(false) %}<span class="carte-extrait">{{ extrait|striptags|truncate(110, killwords=False, end='…') }}</span>{% endif %}
 </a>

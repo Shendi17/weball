@@ -32,6 +32,11 @@
     {% for g in GROUPES %}<a href="/{{ g.slug }}" style="--c: {{ g.couleur }}" {% if groupe is defined and groupe.slug == g.slug %}aria-current="true"{% endif %}>{{ g.nom }}</a>{% endfor %}
   </nav>
 </header>
+<script>
+// Hauteur réelle de l'en-tête collant : le sommaire des fiches se cale juste dessous.
+(() => { const h = document.querySelector('.entete'); const maj = () => document.documentElement.style.setProperty('--entete', (getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0) + 'px');
+  maj(); addEventListener('resize', maj); })();
+</script>
 <main id="contenu">{% block contenu %}{% endblock %}</main>
 <footer class="pied">
   <div class="pied-matrice">

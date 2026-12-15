@@ -10,6 +10,7 @@ import argparse
 import json
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from slugify import slugify
@@ -97,19 +98,55 @@ def _parse_values(s: str, i: int):
             i += 1
 
 
+# Séquence typique d'UTF-8 relu en Windows-1252 : « Ã© », « â‚¬ », « Ã‰ »...
+_MOJIBAKE = re.compile("[\u00c2-\u00f4][\u0080-\u00bf\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192"
+                       "\u02c6\u02dc\u2013\u2014\u2018-\u201e\u2020-\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]{1,3}")
+
+
+def _demojibake(m):
+    try:
+        return m.group(0).encode("cp1252").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return m.group(0)
+
+
+def reparer_texte(v):
+    """Répare le double encodage UTF-8 de l'ancienne base (« employÃ©s » → « employés »)."""
+    if isinstance(v, str):
+        return _MOJIBAKE.sub(_demojibake, v)
+    if isinstance(v, list):
+        return [reparer_texte(x) for x in v]
+    if isinstance(v, dict):
+        return {k: reparer_texte(x) for k, x in v.items()}
+    return v
+
+
 def _json_ou_texte(v):
     if isinstance(v, str) and v[:1] in "[{":
         try:
-            return json.loads(v)
+            return reparer_texte(json.loads(v))
         except ValueError:
-            return v
-    return v
+            return reparer_texte(v)
+    return reparer_texte(v)
+
+
+def _slug_repare(slug):
+    """Garde les slugs d'origine ; seuls ceux abîmés par le double encodage sont refaits."""
+    return slug if reparer_texte(slug) == slug else slugify(reparer_texte(slug))
+
+
+def resume_court(texte):
+    """Description courte sans les lignes « 📍 Adresse: … » ajoutées par l'ancienne synchro."""
+    if not texte:
+        return None
+    lignes = [l for l in str(texte).split("\n") if l.strip() and not re.match(r"^\W+\s*(Adresse|Téléphone|Email|Site)\s*:", l.strip())]
+    return "\n".join(lignes).strip() or None
 
 
 def _premier(row, champs):
     for c in champs:
         if row.get(c) not in (None, ""):
-            return str(row[c]).strip()
+            return reparer_texte(str(row[c]).strip())
     return None
 
 
@@ -150,14 +187,27 @@ def element_depuis_ligne(type_slug: str, row: dict, slugs_pris: set) -> Element:
                if k not in exclus and v not in VIDES}
     if "description_longue" in donnees and donnees["description_longue"] == description:
         donnees.pop("description_longue")
+    # Description courte de l'ancienne fiche : sert d'accroche dans les listes et pour les moteurs.
+    resume = resume_court(row.get("description"))
+    if resume and resume != description:
+        donnees["resume"] = reparer_texte(resume)
     base = slugify(titre, max_length=180) or str(row["id"])
     slug, n = base, 2
     while slug in slugs_pris:
         slug, n = f"{base}-{n}", n + 1
     slugs_pris.add(slug)
-    return Element(type_slug=type_slug, slug=slug, titre=titre[:300], sous_titre=sous_titre,
-                   description=description, image=reparer_image(_premier(row, CHAMPS_IMAGE)), donnees=donnees,
-                   source_table=type_slug, source_id=int(row["id"]))
+    cree_le = None
+    if isinstance(row.get("date_creation"), str) and row["date_creation"][:4].isdigit() and row["date_creation"][:4] != "0000":
+        try:
+            cree_le = datetime.fromisoformat(row["date_creation"])
+        except ValueError:
+            pass
+    el = Element(type_slug=type_slug, slug=slug, titre=reparer_texte(titre)[:300], sous_titre=sous_titre,
+                 description=description, image=reparer_image(_premier(row, CHAMPS_IMAGE)), donnees=donnees,
+                 source_table=type_slug, source_id=int(row["id"]))
+    if cree_le:
+        el.cree_le = el.modifie_le = cree_le
+    return el
 
 
 def importer(lignes: dict[str, list[dict]], session) -> dict[str, int]:
@@ -172,13 +222,13 @@ def importer(lignes: dict[str, list[dict]], session) -> dict[str, int]:
             continue
         genres, categories = {}, {}
         for g in lignes.get(f"{type_slug}_types", []):
-            genres[int(g["id"])] = Terme(type_slug=type_slug, kind="genre", slug=g["slug"], nom=g["nom"],
-                                    description=g.get("description"), icone=g.get("icon"),
+            genres[int(g["id"])] = Terme(type_slug=type_slug, kind="genre", slug=_slug_repare(g["slug"]),
+                                    nom=reparer_texte(g["nom"]), description=reparer_texte(g.get("description")), icone=g.get("icon"),
                                     ordre=int(g.get("ordre") or 0))
         for c in lignes.get(f"{type_slug}_categories", []):
             categories[int(c["id"])] = Terme(type_slug=type_slug, kind="categorie",
-                                        slug=f"{genres[int(c['type_id'])].slug}-{c['slug']}" if int(c["type_id"]) in genres else c["slug"],
-                                        nom=c["nom"], description=c.get("description"), icone=c.get("icon"),
+                                        slug=f"{genres[int(c['type_id'])].slug}-{_slug_repare(c['slug'])}" if int(c["type_id"]) in genres else _slug_repare(c["slug"]),
+                                        nom=reparer_texte(c["nom"]), description=reparer_texte(c.get("description")), icone=c.get("icon"),
                                         ordre=int(c.get("ordre") or 0), parent=genres.get(int(c["type_id"])))
         session.add_all([*genres.values(), *categories.values()])
         slugs = set()
