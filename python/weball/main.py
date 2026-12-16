@@ -272,6 +272,18 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
                   "secteur": faits.get("secteur"), "ville": faits.get("siege"), "pays": faits.get("pays"),
                   "dirigeant": dirigeants[0] if dirigeants else None,
                   "fondateurs": ", ".join(fondateurs) if fondateurs else None})
+    # Montants les plus récents (fortune, chiffre d'affaires…) et quelques faits de plus
+    for k in ("fortune", "chiffre_affaires", "resultat_net", "capitalisation", "actif_total", "population",
+              "nom_officiel", "surnom"):
+        d[k] = faits.get(k)
+    # Veille web (Brave) : actualités, vidéos et pages de référence + bases de référence (Wikidata)
+    d["actualites"] = [{"titre": a.get("titre"), "url": a.get("url"), "date": a.get("date"), "plateforme": a.get("source")}
+                       for a in f.get("actualites") or [] if a.get("url")] or None
+    d["videos"] = [{"titre": v.get("titre"), "url": v.get("url"), "date": v.get("date"), "image": v.get("image"),
+                    "plateforme": v.get("chaine") or v.get("source"), "duree": v.get("duree")}
+                   for v in f.get("videos") or [] if v.get("url")] or None
+    d["liens_web"] = [{"titre": w.get("source") or w.get("titre"), "url": w.get("url")} for w in f.get("web") or []] \
+        + [{"titre": r.get("nom"), "url": r.get("url")} for r in f.get("references") or []] or None
     return {k: v for k, v in d.items() if v not in (None, "", [], {})}
 
 
@@ -318,7 +330,8 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
         el.image = image
     donnees = dict(el.donnees or {})
     for k, v in _champs_ines(type_slug, f).items():
-        if suit_ines or k in ("wikidata_id", "sources", "relations") or vide_champ(donnees.get(k)):
+        if suit_ines or k in ("wikidata_id", "sources", "relations", "actualites", "videos", "liens_web") \
+                or vide_champ(donnees.get(k)):
             donnees[k] = v
     el.donnees = donnees
     db.flush()
