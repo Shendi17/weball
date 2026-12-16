@@ -407,3 +407,27 @@ def test_import_veille_web(monkeypatch):
     for attendu in ("Actualités", "Visite à LVMH", 'src="https://i.ytimg.com/vi/abc/hqdefault.jpg"', "Sur le web",
                     "Crunchbase", "143 milliards $ (2022)", "Fortune"):
         assert attendu in page, attendu
+
+
+def test_import_sources_complementaires(monkeypatch):
+    """Biographie sourcée, registre officiel, pages du site, presse internationale, YouTube, publications."""
+    monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
+    client, Session = _client()
+    f = {"qid": "Q504998", "title": "LVMH", "type_slug": "autorite",
+         "actualites": [{"titre": "A", "url": "https://a.fr/1", "source": "a.fr"}],
+         "presse_internationale": [{"titre": "A", "url": "https://a.fr/1"}, {"titre": "Luxury giant", "url": "https://wwd.com/x",
+                                                                             "source": "wwd.com", "langue": "English"}],
+         "biographie": {"texte": "LVMH est un groupe français [1].\n\nIl réunit 75 maisons [2].", "sources": ["https://www.lvmh.com/"]},
+         "entreprise_fr": {"siren": "775670417", "denomination": "LVMH MOET HENNESSY LOUIS VUITTON", "commune_siege": "Paris",
+                           "finances": {"annee": "2025", "ca": 80807000000, "resultat_net": 11222000000},
+                           "dirigeants": [{"nom": "Bernard Arnault", "qualite": "Président"}]},
+         "site_officiel": {"pages": [{"titre": "Investisseurs", "url": "https://www.lvmh.com/en/investors"}]},
+         "youtube": {"titre": "LVMH", "abonnes": "120000", "dernieres": [{"titre": "Défilé", "url": "https://www.youtube.com/watch?v=z",
+                                                                          "image": "https://i.ytimg.com/vi/z/hqdefault.jpg"}]}}
+    assert client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"}).status_code == 200
+    page = client.get("/classeur/autorite/lvmh").text
+    for attendu in ("Présentation détaillée", "Il réunit 75 maisons", "80,8 milliards € (2025)", "Bernard Arnault", "Président",
+                    "Luxury giant", "Sur le site officiel", "Investisseurs", "Défilé", "120 000 abonnés",
+                    "Sources de la présentation détaillée"):
+        assert attendu in page, attendu
+    assert page.count(">A<") <= 1  # l'article en double n'apparaît qu'une fois
