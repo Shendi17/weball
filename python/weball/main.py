@@ -9,6 +9,7 @@ import json
 import os
 import re
 
+import httpx
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -310,6 +311,8 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
             "chiffre_affaires": _euros(fin.get("ca"), fin.get("annee")),
             "resultat_net": _euros(fin.get("resultat_net"), fin.get("annee")), "fiche": rne.get("fiche")}.items() if v}
         d["comite_direction"] = [{"nom": x["nom"], "poste": x.get("qualite")} for x in rne.get("dirigeants") or []] or None
+    # Galerie (Wikimedia Commons) : portraits, logos, photos
+    d["galerie_photos"] = [i for i in f.get("images") or [] if isinstance(i, str)][:16] or None
     # Pages clés du site officiel, publications scientifiques
     site = f.get("site_officiel") or {}
     d["site_officiel_pages"] = site.get("pages") or None
@@ -331,6 +334,34 @@ def _euros(n, annee) -> str | None:
     return f"{n:,.0f} €".replace(",", " ") + (f" ({annee})" if annee else "")
 
 
+@app.post("/fiche/{element_id}/enrichir")
+async def enrichir_fiche(element_id: int, request: Request, db: Session = Depends(get_db)):
+    """Bouton « Enrichir la fiche » (modérateurs) : INES identifie la fiche dans Wikidata, rassemble tout ce
+    qu'il trouve (Wikidata, Brave, registre, site officiel, Perplexity…) et la republie ici."""
+    if not membres.est_moderateur(membre_de(request)):
+        raise HTTPException(403)
+    el = db.get(Element, element_id)
+    if not el or el.type_slug not in TYPES_PAR_SLUG:
+        raise HTTPException(404)
+    retour = url_fiche(el)
+    base = os.environ.get("WEBALL_INES_API_URL", "http://ines-backend:8000").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=240) as client:
+            r = await client.post(f"{base}/api/weball/enrichir", headers={"Authorization": f"Bearer {API_TOKEN}"},
+                                  json={"titre": el.titre, "type_slug": el.type_slug, "description": el.description, "weball_id": el.id,
+                                        "wikidata_id": (el.donnees or {}).get("wikidata_id"),
+                                        "categorie": next((c for t, c in db.execute(
+                                            select(element_categorie.c.type_slug, element_categorie.c.categorie_slug)
+                                            .where(element_categorie.c.element_id == el.id)) if t == el.type_slug), None),
+                                        "categories": [{"slug": c, "nom": n} for c, n in next(
+                                            (cs for g, ts in _choix_types() for t, cs in ts if t.slug == el.type_slug), [])]})
+        etat = "1" if r.status_code == 200 else (r.json().get("detail") if r.headers.get("content-type", "").startswith("application/json") else None) or "INES n'a pas pu enrichir la fiche"
+    except httpx.HTTPError:
+        etat = "INES ne répond pas pour le moment"
+    from urllib.parse import quote
+    return RedirectResponse(f"{retour}?enrichie={quote(str(etat))}", status_code=303)
+
+
 @app.post("/api/fiches/import")
 async def import_ines(request: Request, db: Session = Depends(get_db)):
     """Crée la fiche, ou complète celle qui existe déjà (même élément Wikidata, ou même nom et type).
@@ -348,7 +379,10 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(422, "Catégorie inconnue pour ce type")
     qid = f.get("qid")
     el = None
-    if qid:
+    if isinstance(f.get("weball_element_id"), int):  # fiche visée par le bouton « Enrichir la fiche »
+        el = db.get(Element, f["weball_element_id"])
+        el = el if el and el.type_slug == type_slug else None
+    if qid and el is None:
         for e in db.scalars(select(Element).where(func.cast(Element.donnees, String).contains(f'"{qid}"'))):
             if (e.donnees or {}).get("wikidata_id") == qid:
                 el = e
@@ -368,14 +402,18 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
     sous_titre = (f.get("faits") or {}).get("occupation") if type_slug == "personnalite" else None
     sous_titre = sous_titre or f.get("description") or None
     el.sous_titre = sous_titre if suit_ines else (el.sous_titre or sous_titre)
-    el.description = (f.get("resume") or el.description) if suit_ines else (el.description or f.get("resume") or None)
+    # Texte trop court (moins de 200 caractères, ex. Barack Obama) : le résumé Wikipédia le remplace
+    court = len((el.description or "").strip()) < 200
+    el.description = (f.get("resume") or el.description) if (suit_ines or court) \
+        else (el.description or f.get("resume") or None)
     image = f.get("image") or f.get("logo")
     if image and (suit_ines or not el.image):
         el.image = image
     donnees = dict(el.donnees or {})
     for k, v in _champs_ines(type_slug, f).items():
         if suit_ines or k in ("wikidata_id", "sources", "relations", "actualites", "videos", "liens_web",
-                              "chaine_youtube", "registre_officiel") \
+                              "chaine_youtube", "registre_officiel", "galerie_photos", "biographie",
+                              "biographie_sources", "fortune", "chiffre_affaires", "capitalisation") \
                 or vide_champ(donnees.get(k)):
             donnees[k] = v
     el.donnees = donnees

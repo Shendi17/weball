@@ -287,6 +287,7 @@ def sources_lisibles(urls: list) -> list[dict]:
 
 
 PLAN_MEDIAS = (
+    ("galerie_photos", "galerie", "Galerie photos", "galerie"),
     ("biographie", "biographie-detaillee", "Présentation détaillée", "texte"),
     ("comite_direction", "direction", "Dirigeants (registre officiel)", "direction"),
     ("publications_scientifiques", "publications", "Publications scientifiques", "oeuvres"),

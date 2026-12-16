@@ -84,10 +84,13 @@ function sansImage(img) {
         <p class="surtitre">{{ type.nom }}{% if vue.statut %} <span class="statut statut-{{ el.donnees.get('statut') }}">{{ vue.statut }}</span>{% endif %}</p>
         <h1>{{ el.titre }}</h1>
         {% if el.sous_titre %}<p class="chapo">{{ el.sous_titre }}</p>{% endif %}
+        {% set chemins_cats = [] %}{% for g, t, chemins in rangements %}{% for ch in chemins %}{% do chemins_cats.append((g, t, ch)) %}{% endfor %}{% endfor %}
+        {% if chemins_cats %}<p class="categories-fiche">Classée dans {% for g, t, ch in chemins_cats %}<a href="/{{ g.slug }}/{{ t.slug }}/categorie/{{ ch[-1].slug }}">{{ t.nom }} › {{ ch|map(attribute='nom')|join(' › ') }}</a>{% endfor %}</p>{% endif %}
         {% if el.termes %}<p class="termes">{% for t in el.termes %}<a class="terme-{{ t.kind }}" href="/{{ groupe.slug }}/{{ type.slug }}?{{ 'genre' if t.kind == 'genre' else 'categorie' }}={{ t.slug }}">{{ t.nom }}</a>{% endfor %}</p>{% endif %}
         {% if vue.faits %}
         <dl class="faits-cles">{% for lib, v, note in vue.faits %}<div><dt>{{ lib }}</dt><dd>{{ v }}{% if note %} <small>({{ note }})</small>{% endif %}</dd></div>{% endfor %}</dl>
         {% endif %}
+        {% if est_moderateur(request) %}<form class="enrichir" method="post" action="/fiche/{{ el.id }}/enrichir" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='INES enrichit la fiche (1 à 2 min)…'"><button type="submit">Enrichir la fiche avec INES</button>{% if request.query_params.get('enrichie') %}<span class="enrichir-etat">{{ 'Fiche enrichie par INES.' if request.query_params.get('enrichie') == '1' else request.query_params.get('enrichie') }}</span>{% endif %}</form>{% endif %}
         {% if vue.boutons %}<p class="boutons">{% for nom, url in vue.boutons[:4] %}<a class="bouton {{ 'principal' if loop.first }}" href="{{ url }}" rel="nofollow noopener" target="_blank">{{ nom }} <span aria-hidden="true">↗</span></a>{% endfor %}</p>{% endif %}
       </div>
     </header>
