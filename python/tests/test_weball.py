@@ -344,9 +344,49 @@ def test_import_depuis_ines(monkeypatch):
     assert "poète, dramaturge" in page and "Liée à" in page and "Bibliothèque nationale de France" in page
     assert "Q535" not in page.split("<main")[1].split("</main>")[0] or "wikidata.org/wiki/Q535" in page
     assert "Victor Hugo" in client.get("/classeur/personnalite/categorie/ecrivain-penseur").text
-    # Deuxième publication : même fiche, texte existant conservé, champ manquant ajouté
+    # Deuxième publication : même fiche ; créée par INES, elle suit INES
     r2 = client.post("/api/fiches/import", json={**f, "resume": "Autre texte", "faits": {**f["faits"], "nationalite": "France"}},
                      headers=entete).json()
     assert not r2["cree"] and r2["id"] == r["id"]
     page = client.get("/classeur/personnalite/victor-hugo").text
-    assert "Autre texte" not in page and "France" in page
+    assert "Autre texte" in page and "France" in page
+    # Fiche de l'ancienne base : textes conservés, seuls les champs manquants sont ajoutés
+    with Session() as db:
+        db.add(Element(type_slug="personnalite", slug="marie-curie", titre="Marie Curie", description="Texte d'origine.",
+                       donnees={"lieu_naissance": "Varsovie"}))
+        db.commit()
+    client.post("/api/fiches/import", headers=entete, json={**f, "qid": "Q7186", "title": "Marie Curie", "resume": "Autre",
+                                                            "faits": {"lieu_naissance": "X", "nationalite": "Pologne"}})
+    page = client.get("/classeur/personnalite/marie-curie").text
+    assert "Texte d'origine." in page and "Varsovie" in page and "Pologne" in page and ">X<" not in page
+
+
+def test_liens_croises_et_identification(monkeypatch):
+    """Relations Wikidata cliquables vers les fiches existantes, et relations inverses."""
+    from tools.identifier_wikidata import identifier
+    monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
+    client, Session = _client()
+    with Session() as db:
+        db.add(Element(type_slug="autorite", slug="bnf", titre="Bibliothèque nationale de France",
+                       donnees={"wikipedia_url": "https://fr.wikipedia.org/wiki/Biblioth%C3%A8que_nationale_de_France"}))
+        db.add(Element(type_slug="autorite", slug="sans-wiki", titre="Sans article", donnees={}))
+        db.commit()
+        vus = []
+        assert identifier(db, chercher=lambda t: vus.append(t) or {"id": "Q193563"}) == 1
+        assert vus == ["Bibliothèque nationale de France"]
+        assert identifier(db, chercher=lambda t: {"id": "Q1"}) == 0  # idempotent
+    f = {"qid": "Q535", "title": "Victor Hugo", "type_slug": "personnalite", "resume": "Poète français, né en 1802.",
+         "faits": {"occupation": "romancier"},
+         "relations": [{"propriete": "P485", "relation": "archives conservées à", "qid": "Q193563",
+                        "nom": "Bibliothèque nationale de France"},
+                       {"propriete": "P463", "relation": "membre de", "qid": "Q161806", "nom": "Académie française"}]}
+    entete = {"Authorization": "Bearer jeton-test"}
+    client.post("/api/fiches/import", json=f, headers=entete)
+    hugo = client.get("/classeur/personnalite/victor-hugo").text
+    assert 'href="/classeur/autorite/bnf">Bibliothèque nationale de France</a>' in hugo and "Académie française" in hugo
+    bnf = client.get("/classeur/autorite/bnf").text
+    assert "Conserve les archives de" in bnf and 'href="/classeur/personnalite/victor-hugo">Victor Hugo</a>' in bnf
+    # Fiche créée par INES : republier la met à jour (sous-titre corrigé)
+    client.post("/api/fiches/import", json={**f, "faits": {"occupation": "poète"}}, headers=entete)
+    assert "poète" in client.get("/classeur/personnalite/victor-hugo").text.split("<h1")[1][:600]
+    assert client.get("/api/fiches.json").json()["fiches"][-1]["wikidata_id"] in ("Q535", "Q193563", None)

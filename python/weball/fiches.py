@@ -398,11 +398,4 @@ def vue_fiche(type_slug: str, donnees: dict, sous_titre: str | None = None) -> V
             vue.sections.append(Section(k, libelle(k), "auto", v))
     if en_bref:
         vue.encadres.insert(0, Encadre("En bref", en_bref))
-    # Relations venues de Wikidata par INES (auteur de, archives conservées à…), groupées par nature
-    groupes: dict[str, list] = {}
-    for r in d.get("relations") or []:
-        if isinstance(r, dict) and r.get("relation") and r.get("nom"):
-            groupes.setdefault(r["relation"], []).append(r["nom"])
-    if groupes:
-        vue.encadres.append(Encadre("Liée à", [(rel[:1].upper() + rel[1:], ", ".join(noms)) for rel, noms in groupes.items()]))
-    return vue
+    return vue  # les relations (« Liée à ») sont résolues en liens par main.liens_croises

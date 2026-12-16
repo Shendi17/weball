@@ -141,6 +141,12 @@ function sansImage(img) {
           </dl>
           <p><a href="/proposer?fiche={{ el.id }}" rel="nofollow">Proposer une correction</a></p>
         </section>
+        {% if liens %}
+        <section class="encadre liens-croises">
+          <h2>Liée à</h2>
+          <dl>{% for rel, cibles in liens %}<dt>{{ rel }}</dt><dd>{% for nom, url in cibles %}{% if url %}<a href="{{ url }}">{{ nom }}</a>{% else %}{{ nom }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endfor %}</dl>
+        </section>
+        {% endif %}
       </aside>
     </div>
   </article>
