@@ -204,9 +204,11 @@
                                                             $finalImageUrl = (strpos($imageUrl, '/public/') === 0) ? $imageUrl : '/public' . $imageUrl;
                                                         }
                                                     ?>
-                                                        <img src="<?= htmlspecialchars($finalImageUrl) ?>" 
+                                                        <img src="<?= htmlspecialchars($finalImageUrl) ?>"
                                                              alt="<?= htmlspecialchars($item['nom'] ?? '') ?>"
                                                              class="rounded me-3"
+                                                             referrerpolicy="no-referrer"
+                                                             loading="lazy"
                                                              style="width: 50px; height: 50px; object-fit: <?= isset($item['logo']) ? 'contain' : 'cover' ?>; <?= isset($item['logo']) ? 'padding: 5px; background: white; border: 1px solid #dee2e6;' : '' ?>"
                                                              onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                                                         <div class="rounded me-3 bg-light d-none align-items-center justify-content-center" style="width: 50px; height: 50px;">
@@ -290,9 +292,11 @@
                                         $finalPhotoUrl = (strpos($photoUrl, '/public/') === 0) ? $photoUrl : '/public' . $photoUrl;
                                     }
                                 ?>
-                                    <img src="<?= htmlspecialchars($finalPhotoUrl) ?>" 
-                                         class="card-img-top" 
+                                    <img src="<?= htmlspecialchars($finalPhotoUrl) ?>"
+                                         class="card-img-top"
                                          alt="<?= htmlspecialchars($item['nom'] ?? '') ?>"
+                                         referrerpolicy="no-referrer"
+                                         loading="lazy"
                                          style="height: 200px; object-fit: cover;"
                                          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                                     <div class="card-img-top bg-light align-items-center justify-content-center" style="height: 200px; display: none;">
