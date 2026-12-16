@@ -56,6 +56,9 @@ LIBELLES = {
     "description_longue": "Présentation", "realisations": "Réalisations", "activites": "Activités",
     "forme_juridique": "Forme juridique", "siret": "SIRET", "tva_intracommunautaire": "TVA intracommunautaire",
     "engagement_rse": "Engagement RSE", "chiffres_cles": "Chiffres clés", "comite_direction": "Comité de direction",
+    "fortune": "Fortune", "resultat_net": "Résultat net", "capitalisation": "Capitalisation boursière",
+    "actif_total": "Actif total", "population": "Population", "nom_officiel": "Nom officiel", "surnom": "Surnom",
+    "actualites": "Actualités", "liens_web": "Sur le web",
     "annee": "Année", "periode": "Période", "categorie": "Catégorie", "realisateur": "Réalisation",
     "role": "Rôle", "issue": "Issue", "resolution": "Résolution", "adversaire": "Adversaire", "conflit": "Conflit",
     "domaine": "Domaine", "impact": "Impact", "heritage": "Héritage", "partenaire": "Partenaire",
@@ -91,6 +94,7 @@ def items(v) -> list[dict]:
         annee = next((reste.pop(k) for k in CLES_ANNEE if not vide(reste.get(k))), None)
         url = next((reste.pop(k) for k in CLES_URL if _url(reste.get(k))), None)
         texte = next((reste.pop(k) for k in CLES_TEXTE if not vide(reste.get(k))), None)
+        image = reste.pop("image", None) if _url(reste.get("image")) else None
         meta = []
         for k, val in reste.items():
             if vide(val):
@@ -104,7 +108,7 @@ def items(v) -> list[dict]:
             else:
                 meta.append(f"{libelle(k)} : {val}")
         out.append({"titre": titre, "annee": date_fr(annee) if isinstance(annee, str) else annee,
-                    "meta": meta, "texte": texte, "url": url})
+                    "meta": meta, "texte": texte, "url": url, "image": image})
     return out
 
 
@@ -251,7 +255,7 @@ PLAN_AUTORITE = (
     ("actionnaires", "actionnaires", "Actionnariat", "texte"),
     ("engagement_rse", "rse", "Engagement RSE", "texte"),
     ("certifications", "certifications", "Certifications", "texte"),
-    ("actualites", "actualites", "Actualités", "texte"),
+    ("actualites", "actualites", "Actualités", "chronologie"),
     ("galerie_images", "galerie", "Galerie photos", "galerie"),
     ("videos", "videos", "Vidéos", "videos"),
     ("documents", "documents", "Documents", "liens"),
@@ -259,11 +263,18 @@ PLAN_AUTORITE = (
 )
 
 
+PLAN_MEDIAS = (
+    ("actualites", "actualites", "Actualités", "chronologie"),
+    ("videos", "videos", "Vidéos", "videos"),
+    ("liens_web", "sur-le-web", "Sur le web", "liens"),
+)
+
+
 def _sections(d: dict, plan, pris: set) -> list:
     out = []
     for cle, ancre, titre, rendu in plan:
         v = d.get(cle)
-        if vide(v):
+        if vide(v) or cle in pris:
             continue
         if rendu in ("texte",) and not isinstance(v, str):
             rendu = "auto"
@@ -387,6 +398,8 @@ def vue_fiche(type_slug: str, donnees: dict, sous_titre: str | None = None) -> V
     d = {**(donnees or {}), "_sous_titre": sous_titre}
     pris = set(CHAMPS_CACHES)
     vue = VUES.get(type_slug, vue_generique)(d, pris)
+    # Veille web publiée par INES (Brave) : actualités, vidéos, pages de référence, pour tous les types
+    vue.sections += _sections(d, PLAN_MEDIAS, pris)
     # Le reste : rien ne se perd. Valeurs simples dans « En bref », structures en fin de fiche.
     en_bref = []
     for k, v in d.items():

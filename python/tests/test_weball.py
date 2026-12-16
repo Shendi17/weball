@@ -390,3 +390,20 @@ def test_liens_croises_et_identification(monkeypatch):
     client.post("/api/fiches/import", json={**f, "faits": {"occupation": "poète"}}, headers=entete)
     assert "poète" in client.get("/classeur/personnalite/victor-hugo").text.split("<h1")[1][:600]
     assert client.get("/api/fiches.json").json()["fiches"][-1]["wikidata_id"] in ("Q535", "Q193563", None)
+
+
+def test_import_veille_web(monkeypatch):
+    """Actualités, vidéos (avec vignette), pages de référence et montants venus d'INES."""
+    monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
+    client, Session = _client()
+    f = {"qid": "Q32055", "title": "Bernard Arnault", "type_slug": "personnalite", "faits": {"fortune": "143 milliards $ (2022)"},
+         "actualites": [{"titre": "Visite à LVMH", "url": "https://b.fr/2", "source": "b.fr", "date": "2026-12-15"}],
+         "videos": [{"titre": "Interview", "url": "https://www.youtube.com/watch?v=abc", "image": "https://i.ytimg.com/vi/abc/hqdefault.jpg",
+                     "source": "youtube.com", "chaine": "BFM"}],
+         "web": [{"titre": "Forbes", "url": "https://www.forbes.com/x", "source": "Forbes"}],
+         "references": [{"nom": "Crunchbase", "url": "https://www.crunchbase.com/person/bernard-arnault"}]}
+    assert client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"}).status_code == 200
+    page = client.get("/classeur/personnalite/bernard-arnault").text
+    for attendu in ("Actualités", "Visite à LVMH", 'src="https://i.ytimg.com/vi/abc/hqdefault.jpg"', "Sur le web",
+                    "Crunchbase", "143 milliards $ (2022)", "Fortune"):
+        assert attendu in page, attendu
