@@ -352,7 +352,7 @@ def test_import_depuis_ines(monkeypatch):
     assert "Autre texte" in page and "France" in page
     # Fiche de l'ancienne base : textes conservés, seuls les champs manquants sont ajoutés
     with Session() as db:
-        db.add(Element(type_slug="personnalite", slug="marie-curie", titre="Marie Curie", description="Texte d'origine.",
+        db.add(Element(type_slug="personnalite", slug="marie-curie", titre="Marie Curie", description="Texte d'origine. " + "Physicienne et chimiste. " * 10,
                        donnees={"lieu_naissance": "Varsovie"}))
         db.commit()
     client.post("/api/fiches/import", headers=entete, json={**f, "qid": "Q7186", "title": "Marie Curie", "resume": "Autre",
@@ -438,3 +438,27 @@ def test_sources_presentation_lisibles():
     s = sources_lisibles(["https://www.whitehouse.gov/people/donald-j-trump/", "https://example.com/"])
     assert s == [{"titre": "[1] Donald j trump", "url": "https://www.whitehouse.gov/people/donald-j-trump/"},
                  {"titre": "[2] Example.com", "url": "https://example.com/"}]
+
+
+def test_categorie_en_tete_galerie_et_bouton_enrichir(monkeypatch):
+    monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
+    client, Session = _client()
+    f = {"qid": "Q76", "title": "Barack Obama", "type_slug": "personnalite", "categorie": "dirigeant-entrepreneur",
+         "resume": "Barack Obama, né en 1961 à Honolulu, est un homme d'État américain. " * 5,
+         "images": ["https://commons.wikimedia.org/wiki/Special:FilePath/Obama.jpg?width=600",
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/Obama2.jpg?width=600"]}
+    with Session() as db:  # fiche de l'ancienne base au texte très court
+        db.add(Element(type_slug="personnalite", slug="barack-obama", titre="Barack Obama", description="Président.",
+                       donnees={"wikidata_id": "Q76"}))
+        db.commit()
+    cats = {c for c, _ in next((cs for g, ts in main._choix_types() for t, cs in ts if t.slug == "personnalite"), [])}
+    if "dirigeant-entrepreneur" not in cats:
+        f["categorie"] = sorted(cats)[0] if cats else None
+    assert client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"}).status_code == 200
+    page = client.get("/classeur/personnalite/barack-obama").text
+    assert "homme d'État américain" in page and "Président.</p>" not in page  # texte court remplacé
+    assert "Galerie photos" in page and "Obama2.jpg" in page
+    if f["categorie"]:
+        assert 'class="categories-fiche"' in page
+    assert "Enrichir la fiche avec INES" not in page  # réservé aux modérateurs
+    assert client.post("/fiche/1/enrichir").status_code in (401, 403)

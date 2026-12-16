@@ -377,3 +377,14 @@ a.chiffre:hover { border-color: var(--c, var(--encre)); }
 .panneau li:first-child { border-top: 0; }
 .panneau li small { color: var(--doux); white-space: nowrap; }
 .raccourcis { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Catégorie de la fiche, en tête (16/12/2026) */
+.categories-fiche { margin: .3rem 0 .6rem; font-size: .92rem; color: var(--doux); }
+.categories-fiche a { display: inline-block; margin: .15rem .3rem .15rem 0; padding: .2rem .7rem; border-radius: 999px;
+  background: var(--carte); border: 1px solid var(--c); color: var(--encre); text-decoration: none; font-weight: 600; }
+.categories-fiche a:hover { background: var(--c); color: #fff; }
+/* Bouton « Enrichir la fiche » (modérateurs) */
+.enrichir { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: .6rem 0; }
+.enrichir button { padding: .45rem .9rem; border-radius: 999px; border: 1px dashed var(--c); background: transparent; color: var(--c); font-weight: 600; cursor: pointer; }
+.enrichir button:disabled { opacity: .6; cursor: wait; }
+.enrichir-etat { font-size: .85rem; color: var(--doux); }
