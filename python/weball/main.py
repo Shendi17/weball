@@ -284,7 +284,51 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
                    for v in f.get("videos") or [] if v.get("url")] or None
     d["liens_web"] = [{"titre": w.get("source") or w.get("titre"), "url": w.get("url")} for w in f.get("web") or []] \
         + [{"titre": r.get("nom"), "url": r.get("url")} for r in f.get("references") or []] or None
+    # Presse internationale (GDELT) à la suite des actualités, sans doublon
+    vus = {a["titre"] for a in d["actualites"] or []}
+    inter = [{"titre": a.get("titre"), "url": a.get("url"), "date": a.get("date"), "plateforme": a.get("source"),
+              "langue": a.get("langue")} for a in f.get("presse_internationale") or [] if a.get("url") and a.get("titre") not in vus]
+    d["actualites"] = ((d["actualites"] or []) + inter)[:20] or None
+    # Chaîne YouTube officielle : ses dernières vidéos en tête
+    yt = f.get("youtube") or {}
+    if yt.get("dernieres"):
+        d["videos"] = ([{"titre": v["titre"], "url": v["url"], "date": v.get("date"), "image": v.get("image"),
+                         "plateforme": yt.get("titre")} for v in yt["dernieres"]] + (d["videos"] or []))[:12]
+    if yt.get("abonnes"):
+        d["chaine_youtube"] = f"{int(yt['abonnes']):,} abonnés".replace(",", " ")
+    # Présentation détaillée (Perplexity, relue dans INES) et ses sources
+    bio = f.get("biographie") or {}
+    d["biographie"] = bio.get("texte") or None
+    d["biographie_sources"] = bio.get("sources") or None
+    # Registre officiel des entreprises (France)
+    rne = f.get("entreprise_fr") or {}
+    if rne:
+        fin = rne.get("finances") or {}
+        d["registre_officiel"] = {k: v for k, v in {
+            "siren": rne.get("siren"), "denomination": rne.get("denomination"), "date_creation": rne.get("date_creation"),
+            "categorie": rne.get("categorie"), "commune": rne.get("commune_siege"),
+            "chiffre_affaires": _euros(fin.get("ca"), fin.get("annee")),
+            "resultat_net": _euros(fin.get("resultat_net"), fin.get("annee")), "fiche": rne.get("fiche")}.items() if v}
+        d["comite_direction"] = [{"nom": x["nom"], "poste": x.get("qualite")} for x in rne.get("dirigeants") or []] or None
+    # Pages clés du site officiel, publications scientifiques
+    site = f.get("site_officiel") or {}
+    d["site_officiel_pages"] = site.get("pages") or None
+    pub = f.get("publications") or {}
+    d["publications_scientifiques"] = [{"titre": p.get("titre"), "annee": p.get("annee"), "url": p.get("url"),
+                                        "revue": p.get("revue"), "citations": p.get("citations")}
+                                       for p in pub.get("publications") or []] or None
+    if pub.get("citations"):
+        d["citations_scientifiques"] = f"{pub['citations']:,}".replace(",", " ") + (f" (indice h {pub['h_index']})" if pub.get("h_index") else "")
     return {k: v for k, v in d.items() if v not in (None, "", [], {})}
+
+
+def _euros(n, annee) -> str | None:
+    if not n:
+        return None
+    for seuil, mot in ((1e9, "milliards"), (1e6, "millions")):
+        if abs(n) >= seuil:
+            return f"{n / seuil:.1f}".replace(".0", "").replace(".", ",") + f" {mot} €" + (f" ({annee})" if annee else "")
+    return f"{n:,.0f} €".replace(",", " ") + (f" ({annee})" if annee else "")
 
 
 @app.post("/api/fiches/import")
@@ -330,7 +374,8 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
         el.image = image
     donnees = dict(el.donnees or {})
     for k, v in _champs_ines(type_slug, f).items():
-        if suit_ines or k in ("wikidata_id", "sources", "relations", "actualites", "videos", "liens_web") \
+        if suit_ines or k in ("wikidata_id", "sources", "relations", "actualites", "videos", "liens_web",
+                              "chaine_youtube", "registre_officiel") \
                 or vide_champ(donnees.get(k)):
             donnees[k] = v
     el.donnees = donnees
