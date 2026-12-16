@@ -431,3 +431,10 @@ def test_import_sources_complementaires(monkeypatch):
                     "Sources de la présentation détaillée"):
         assert attendu in page, attendu
     assert page.count(">A<") <= 1  # l'article en double n'apparaît qu'une fois
+
+
+def test_sources_presentation_lisibles():
+    from weball.fiches import sources_lisibles
+    s = sources_lisibles(["https://www.whitehouse.gov/people/donald-j-trump/", "https://example.com/"])
+    assert s == [{"titre": "[1] Donald j trump", "url": "https://www.whitehouse.gov/people/donald-j-trump/"},
+                 {"titre": "[2] Example.com", "url": "https://example.com/"}]

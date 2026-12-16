@@ -266,6 +266,26 @@ PLAN_AUTORITE = (
 )
 
 
+def sources_lisibles(urls: list) -> list[dict]:
+    """Adresses brutes (sources de Perplexity) → « [1] Donald J Trump » + site, dans l'ordre des renvois [1], [2]…"""
+    from urllib.parse import unquote, urlparse
+    out = []
+    for i, u in enumerate(urls, 1):
+        if isinstance(u, dict):
+            out.append(u)
+            continue
+        if not isinstance(u, str) or not u.startswith("http"):
+            continue
+        p = urlparse(u)
+        morceaux = [m for m in unquote(p.path).split("/") if m and not m.isdigit() and m not in ("index.html", "amp")]
+        dernier = re.sub(r"\.(html?|php|aspx?)$", "", morceaux[-1]) if morceaux else ""
+        lisible = re.sub(r"[-_+]+", " ", dernier).strip()
+        if not lisible or len(lisible) < 3 or re.fullmatch(r"[\w]{20,}", lisible):
+            lisible = (p.hostname or u).removeprefix("www.")
+        out.append({"titre": f"[{i}] {lisible[:1].upper()}{lisible[1:]}"[:90], "url": u})
+    return out
+
+
 PLAN_MEDIAS = (
     ("biographie", "biographie-detaillee", "Présentation détaillée", "texte"),
     ("comite_direction", "direction", "Dirigeants (registre officiel)", "direction"),
@@ -407,6 +427,8 @@ def vue_fiche(type_slug: str, donnees: dict, sous_titre: str | None = None) -> V
     pris = set(CHAMPS_CACHES)
     vue = VUES.get(type_slug, vue_generique)(d, pris)
     # Veille web publiée par INES (Brave) : actualités, vidéos, pages de référence, pour tous les types
+    if isinstance(d.get("biographie_sources"), list):
+        d["biographie_sources"] = sources_lisibles(d["biographie_sources"])
     vue.sections += _sections(d, PLAN_MEDIAS, pris)
     # Le reste : rien ne se perd. Valeurs simples dans « En bref », structures en fin de fiche.
     en_bref = []
