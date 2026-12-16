@@ -663,7 +663,7 @@ def fiche(request: Request, groupe_slug: str, type_slug: str, slug: str, db: Ses
 INVERSES = {"P50": "Auteur de", "P800": "Œuvre de", "P123": "Édite", "P127": "Possède", "P1830": "Appartient à",
             "P355": "Maison mère de", "P749": "Filiale", "P485": "Conserve les archives de", "P112": "A fondé",
             "P169": "Dirige", "P488": "Préside", "P1037": "Dirige", "P108": "Emploie", "P463": "Membres",
-            "P69": "Anciens élèves", "P39": "Fonction occupée par", "P102": "Membres", "P26": "Conjoint de",
+            "P69": "Anciens élèves", "P39": "Dirigeants et responsables", "P102": "Membres", "P26": "Conjoint de",
             "P40": "Parent de", "P166": "Décernée à", "P131": "Lieu de"}
 
 
