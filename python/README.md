@@ -33,7 +33,11 @@ Le site PHP à la racine du dépôt reste en place jusqu'à la bascule.
 - Publication directe depuis INES : `POST /api/fiches/import` (jeton `WEBALL_API_TOKEN`, le même dans le
   `.env.production` d'INES). Un Item recherché par son nom et validé dans INES /admin/items crée la fiche,
   ou complète celle qui existe (même élément Wikidata, ou même nom et type) sans écraser ses textes. Les
-  relations Wikidata (auteur de, archives conservées à…) s'affichent dans l'encadré « Liée à ».
+  relations Wikidata (auteur de, archives conservées à…) s'affichent dans l'encadré « Liée à » : liens vers
+  les fiches Weball qui existent, et relations inverses sur l'autre fiche (« Conserve les archives de… »).
+  Une fiche créée par INES suit INES (republier la met à jour) ; une fiche venue d'ailleurs garde ses textes.
+- `tools/identifier_wikidata.py` : enregistre le QID Wikidata (`donnees.wikidata_id`) des fiches qui ont un
+  article Wikipédia, pour les relier entre elles et avec INES (`docker exec weball-web python -m tools.identifier_wikidata`).
 
 ## Lancer en local
 

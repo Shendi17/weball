@@ -306,14 +306,19 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
             slug, n = f"{base}-{n}", n + 1
         el = Element(type_slug=type_slug, slug=slug, titre=titre, donnees={}, source_table="ines")
         db.add(el)
+    # Une fiche créée par INES suit INES (republier la met à jour) ; une fiche venue d'ailleurs
+    # (ancienne base, membres) garde ses textes et ses champs remplis.
+    suit_ines = cree or el.source_table == "ines"
     sous_titre = (f.get("faits") or {}).get("occupation") if type_slug == "personnalite" else None
-    el.sous_titre = el.sous_titre or (sous_titre or f.get("description") or None)
-    el.description = el.description or f.get("resume") or None
-    if not el.image and (f.get("image") or f.get("logo")):
-        el.image = f.get("image") or f.get("logo")
+    sous_titre = sous_titre or f.get("description") or None
+    el.sous_titre = sous_titre if suit_ines else (el.sous_titre or sous_titre)
+    el.description = (f.get("resume") or el.description) if suit_ines else (el.description or f.get("resume") or None)
+    image = f.get("image") or f.get("logo")
+    if image and (suit_ines or not el.image):
+        el.image = image
     donnees = dict(el.donnees or {})
     for k, v in _champs_ines(type_slug, f).items():
-        if k in ("wikidata_id", "sources", "relations") or vide_champ(donnees.get(k)):
+        if suit_ines or k in ("wikidata_id", "sources", "relations") or vide_champ(donnees.get(k)):
             donnees[k] = v
     el.donnees = donnees
     db.flush()
@@ -342,7 +347,8 @@ def api_fiches(db: Session = Depends(get_db)):
         fiches.append({"id": el.id, "titre": el.titre, "sous_titre": el.sous_titre, "url": SITE_URL + url_fiche(el),
                        "image": _image_absolue(el.image), "groupe": {"slug": g.slug, "nom": g.nom},
                        "type": {"slug": t.slug, "nom": t.nom}, "fiche_ines": g.fiche_ines,
-                       "categories": cats.get(el.id, []), "modifie_le": el.modifie_le.isoformat()})
+                       "categories": cats.get(el.id, []), "modifie_le": el.modifie_le.isoformat(),
+                       "wikidata_id": (el.donnees or {}).get("wikidata_id")})
     return {"total": len(fiches), "fiches": fiches}
 
 
@@ -650,7 +656,48 @@ def fiche(request: Request, groupe_slug: str, type_slug: str, slug: str, db: Ses
     return templates.TemplateResponse(request, "fiche.html", {
         "groupe": groupe, "type": type_el, "el": el, "vue": vue_fiche(type_slug, el.donnees, el.sous_titre),
         "voisins": voisins(db, el), "jsonld": jsonld_fiche(el, groupe, type_el), "seo": seo_fiche(el, type_el),
-        "rangements": rangements(db, el)})
+        "rangements": rangements(db, el), "liens": liens_croises(db, el)})
+
+
+# Relation vue depuis l'autre fiche (propriété Wikidata → libellé inverse)
+INVERSES = {"P50": "Auteur de", "P800": "Œuvre de", "P123": "Édite", "P127": "Possède", "P1830": "Appartient à",
+            "P355": "Maison mère de", "P749": "Filiale", "P485": "Conserve les archives de", "P112": "A fondé",
+            "P169": "Dirige", "P488": "Préside", "P1037": "Dirige", "P108": "Emploie", "P463": "Membres",
+            "P69": "Anciens élèves", "P39": "Fonction occupée par", "P102": "Membres", "P26": "Conjoint de",
+            "P40": "Parent de", "P166": "Décernée à", "P131": "Lieu de"}
+
+
+def _wikidata_id():
+    return Element.donnees["wikidata_id"].as_string()
+
+
+def liens_croises(db: Session, el: Element) -> list[tuple[str, list[tuple[str, str | None]]]]:
+    """« Liée à » : relations Wikidata de la fiche (vers une fiche Weball quand elle existe), puis
+    relations inverses (les fiches qui citent celle-ci, ex. « Conserve les archives de Victor Hugo »)."""
+    d = el.donnees or {}
+    rels = [r for r in d.get("relations") or [] if isinstance(r, dict) and r.get("nom")]
+    qids = {r.get("qid") for r in rels if r.get("qid")}
+    cibles = {e.donnees.get("wikidata_id"): e for e in db.scalars(select(Element).where(_wikidata_id().in_(qids)))
+              if e.type_slug in TYPES_PAR_SLUG and e.id != el.id} if qids else {}
+    groupes: dict[str, list] = {}
+    for r in rels:
+        rel = r.get("relation") or ""
+        cible = cibles.get(r.get("qid"))
+        groupes.setdefault(rel[:1].upper() + rel[1:], []).append((cible.titre if cible else r["nom"],
+                                                                   url_fiche(cible) if cible else None))
+    qid = d.get("wikidata_id")
+    if qid:
+        for e in db.scalars(select(Element).where(func.cast(Element.donnees, String).contains(f'"{qid}"'),
+                                                  Element.id != el.id)):
+            if e.type_slug not in TYPES_PAR_SLUG:
+                continue
+            for r in (e.donnees or {}).get("relations") or []:
+                if isinstance(r, dict) and r.get("qid") == qid:
+                    lib = INVERSES.get(r.get("propriete"), "Cité par")
+                    if (e.titre, url_fiche(e)) not in groupes.setdefault(lib, []):
+                        groupes[lib].append((e.titre, url_fiche(e)))
+    # Fiches Weball en tête de chaque groupe
+    return [(k, sorted(v, key=lambda x: x[1] is None)) for k, v in groupes.items()]
 
 
 def rangements(db: Session, el: Element) -> list[tuple]:
