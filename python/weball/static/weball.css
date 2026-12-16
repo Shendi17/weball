@@ -224,7 +224,7 @@ html { scroll-behavior: smooth; }
 .liens li { margin: 0; }
 .lien-carte, .liens-web a { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 .6rem; text-decoration: none; }
 .lien-carte { padding: .7rem 1rem; background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); }
-.lien-carte span:first-child, .liens-web a span:first-child { font-weight: 600; color: var(--encre); }
+.lien-carte span:first-child, .liens-web a span:first-child { font-weight: 600; color: var(--encre); overflow-wrap: anywhere; min-width: 0; }
 .lien-carte small, .liens-web small { grid-column: 1; color: var(--doux); font-size: .8rem; overflow-wrap: anywhere; }
 .fleche { grid-column: 2; grid-row: 1 / span 2; color: var(--c); font-weight: 700; transition: transform .15s; }
 .lien-carte:hover { border-color: var(--c); }
