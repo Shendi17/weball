@@ -458,8 +458,44 @@ def test_categorie_en_tete_galerie_et_bouton_enrichir(monkeypatch):
     page = client.get("/classeur/personnalite/barack-obama").text
     assert "homme d'État américain" in page and "Président.</p>" not in page  # texte court remplacé
     assert "Galerie photos" in page and "Obama2.jpg" in page
-    assert '<div class="galerie">' in page and '<img src="https://commons.wikimedia.org/wiki/Special:FilePath/Obama2.jpg' in page
+    assert '<div class="galerie portfolio">' in page and '<img src="https://commons.wikimedia.org/wiki/Special:FilePath/Obama2.jpg' in page
     if f["categorie"]:
         assert 'class="categories-fiche"' in page
     assert "Enrichir la fiche avec INES" not in page  # réservé aux modérateurs
     assert client.post("/fiche/1/enrichir").status_code in (401, 403)
+
+
+def test_galerie_moderee(monkeypatch):
+    """Un modérateur retire une photo (elle ne revient pas à l'enrichissement suivant) et choisit la photo principale."""
+    from fastapi.responses import Response
+
+    from weball import membres
+    monkeypatch.setenv("WEBALL_MODERATEURS", "modo-1")
+    monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
+    client, Session = _client()
+    photos = [f"https://commons.wikimedia.org/wiki/Special:FilePath/Eminem{i}.jpg?width=800" for i in range(3)]
+    f = {"qid": "Q5608", "title": "Eminem", "type_slug": "personnalite", "image": photos[0], "images": photos}
+    importer = lambda: client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"})
+    r = importer()
+    assert r.status_code == 200
+    eid = r.json()["id"]
+    page = client.get("/classeur/personnalite/eminem").text
+    assert 'class="galerie portfolio"' in page and "data-visionneuse" in page and "width=1280" in page
+    assert "✕ Retirer" not in page and "Fiche mise à jour le" in page
+    assert client.post(f"/fiche/{eid}/galerie", data={"url": photos[1], "action": "retirer"}).status_code == 403
+
+    tmp = Response()
+    membres.ecrire_session(tmp, {"membre": {"sub": "modo-1", "email": "m@exemple.fr", "nom": "Modo"}, "csrf": "jeton-csrf"},
+                           https=False)
+    client.cookies.set(membres.COOKIE, tmp.headers["set-cookie"].split(";")[0].split("=", 1)[1])
+    page = client.get("/classeur/personnalite/eminem").text
+    assert "✕ Retirer" in page and 'value="jeton-csrf"' in page
+    assert client.post(f"/fiche/{eid}/galerie", data={"url": photos[1], "action": "retirer", "csrf": "faux"}).status_code == 400
+    r = client.post(f"/fiche/{eid}/galerie", data={"url": photos[1], "action": "retirer", "csrf": "jeton-csrf"}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    assert "galerie=retiree" in r.headers["location"]
+    client.post(f"/fiche/{eid}/galerie", data={"url": photos[2], "action": "principale", "csrf": "jeton-csrf"})
+    assert importer().status_code == 200  # nouvel enrichissement par INES
+    with Session() as db:
+        el = db.get(Element, eid)
+        assert el.donnees["galerie_photos"] == [photos[0], photos[2]] and el.image == photos[2]

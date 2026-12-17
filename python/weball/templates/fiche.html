@@ -35,6 +35,10 @@
   <dl class="coordonnees">{% for lib, v in s.valeur %}<div><dt>{{ lib }}</dt><dd>{% if 'mail' in lib|lower %}<a href="mailto:{{ v }}">{{ v }}</a>{% elif 'phone' in lib|lower or lib == 'Fax' %}<a href="tel:{{ v|replace(' ', '') }}">{{ v }}</a>{% else %}{{ v|replace('\n', '<br>'|safe) }}{% endif %}</dd></div>{% endfor %}</dl>
   {%- elif s.rendu == 'citations' %}
   {% for it in s.items %}<blockquote class="citation"><p>{{ it.titre or it.texte }}</p></blockquote>{% endfor %}
+  {%- elif s.rendu == 'galerie' and s.ancre == 'galerie' and s.valeur is iterable and s.valeur is not string and s.valeur is images %}
+  {%- set moderer = est_moderateur(request) %}
+  <div class="galerie portfolio">{% for x in s.valeur %}<figure><a href="{{ x|grande }}" target="_blank" rel="noopener" data-visionneuse><img src="{{ x|img }}" alt="{{ el.titre }}, photo {{ loop.index }}" loading="lazy" referrerpolicy="no-referrer" onerror="sansImage(this)"></a>
+    {%- if moderer %}<form method="post" action="/fiche/{{ el.id }}/galerie" class="photo-actions"><input type="hidden" name="csrf" value="{{ csrf_de(request) }}"><input type="hidden" name="url" value="{{ x }}"><button name="action" value="principale" title="Choisir comme photo principale">★ Principale</button><button name="action" value="retirer" title="Retirer cette photo de la galerie" onclick="return confirm('Retirer cette photo de la galerie ? Elle ne reviendra pas aux prochains enrichissements.')">✕ Retirer</button></form>{% endif %}</figure>{% endfor %}</div>
   {%- elif s.rendu == 'galerie' and s.valeur is iterable and s.valeur is not string and s.valeur is images %}{{ valeur(s.valeur) }}
   {%- elif s.rendu == 'videos' %}
   <div class="videos">{% for it in s.items %}<a class="video{{ ' avec-vignette' if it.image }}" href="{{ it.url }}" target="_blank" rel="nofollow noopener">{% if it.image %}<span class="video-vignette"><img src="{{ it.image }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><span class="video-jouer" aria-hidden="true">▶</span></span>{% else %}<span class="video-jouer" aria-hidden="true">▶</span>{% endif %}<span><strong>{{ it.titre }}</strong>{% if it.meta or it.annee %}<small>{{ ([it.annee] if it.annee else [])|join }}{{ ' · ' if it.annee and it.meta }}{{ it.meta|join(' · ') }}</small>{% endif %}<small class="video-site">{{ it.url|domaine if it.url }}</small></span></a>{% endfor %}</div>
@@ -67,7 +71,7 @@
 <script>
 // Image introuvable : on la retire, et la galerie entière (et son entrée de sommaire) si elle se vide.
 function sansImage(img) {
-  const g = img.closest('.galerie'); img.parentNode.remove();
+  const g = img.closest('.galerie'); (img.closest('figure') || img.parentNode).remove();
   if (g && !g.querySelector('img')) { const s = g.closest('section'); if (s) { document.querySelector('.sommaire a[href="#' + s.id + '"]')?.remove(); s.remove(); } }
 }
 </script>
@@ -90,7 +94,7 @@ function sansImage(img) {
         {% if vue.faits %}
         <dl class="faits-cles">{% for lib, v, note in vue.faits %}<div><dt>{{ lib }}</dt><dd>{{ v }}{% if note %} <small>({{ note }})</small>{% endif %}</dd></div>{% endfor %}</dl>
         {% endif %}
-        {% if est_moderateur(request) %}<form class="enrichir" method="post" action="/fiche/{{ el.id }}/enrichir" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='INES enrichit la fiche (1 à 2 min)…'"><button type="submit">Enrichir la fiche avec INES</button>{% if request.query_params.get('enrichie') %}<span class="enrichir-etat">{{ 'Fiche enrichie par INES.' if request.query_params.get('enrichie') == '1' else request.query_params.get('enrichie') }}</span>{% endif %}</form>{% endif %}
+        {% if est_moderateur(request) %}<form class="enrichir" method="post" action="/fiche/{{ el.id }}/enrichir" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='INES enrichit la fiche (1 à 2 min)…'"><input type="hidden" name="csrf" value="{{ csrf_de(request) }}"><button type="submit">Enrichir la fiche avec INES</button>{% if request.query_params.get('galerie') %}<span class="enrichir-etat">{{ {'retiree': 'Photo retirée de la galerie.', 'principale': 'Photo principale changée.'}.get(request.query_params.get('galerie'), '') }}</span>{% endif %}{% if request.query_params.get('enrichie') %}<span class="enrichir-etat">{{ 'Fiche enrichie par INES.' if request.query_params.get('enrichie') == '1' else request.query_params.get('enrichie') }}</span>{% endif %}</form>{% endif %}
         {% if vue.boutons %}<p class="boutons">{% for nom, url in vue.boutons[:4] %}<a class="bouton {{ 'principal' if loop.first }}" href="{{ url }}" rel="nofollow noopener" target="_blank">{{ nom }} <span aria-hidden="true">↗</span></a>{% endfor %}</p>{% endif %}
       </div>
     </header>
@@ -152,7 +156,27 @@ function sansImage(img) {
         {% endif %}
       </aside>
     </div>
+    <p class="maj">Fiche mise à jour le {{ el.modifie_le.strftime('%d/%m/%Y') if el.modifie_le }}{% if (el.donnees or {}).get('wikidata_id') %} · données <a href="https://www.wikidata.org/wiki/{{ el.donnees.wikidata_id }}" rel="nofollow noopener" target="_blank">Wikidata {{ el.donnees.wikidata_id }}</a>{% endif %}</p>
   </article>
+  <dialog class="visionneuse" aria-label="Photo en grand"><button class="v-fermer" aria-label="Fermer">✕</button><button class="v-prec" aria-label="Photo précédente">‹</button><img alt=""><button class="v-suiv" aria-label="Photo suivante">›</button><p class="v-compte"></p></dialog>
+  <script>
+  // Visionneuse : clic sur une photo de la galerie → en grand, flèches ← → et Échap
+  (() => {
+    const d = document.querySelector('.visionneuse'); if (!d || !d.showModal) return;
+    const liens = () => [...document.querySelectorAll('a[data-visionneuse]')];
+    let i = 0;
+    const montrer = n => { const l = liens(); if (!l.length) return; i = (n + l.length) % l.length;
+      d.querySelector('img').src = l[i].href; d.querySelector('img').alt = l[i].querySelector('img').alt;
+      d.querySelector('.v-compte').textContent = (i + 1) + ' / ' + l.length; };
+    document.addEventListener('click', e => { const a = e.target.closest('a[data-visionneuse]'); if (!a) return;
+      e.preventDefault(); montrer(liens().indexOf(a)); d.showModal(); });
+    d.querySelector('.v-prec').onclick = () => montrer(i - 1);
+    d.querySelector('.v-suiv').onclick = () => montrer(i + 1);
+    d.querySelector('.v-fermer').onclick = () => d.close();
+    d.addEventListener('click', e => { if (e.target === d) d.close(); });
+    d.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') montrer(i - 1); if (e.key === 'ArrowRight') montrer(i + 1); });
+  })();
+  </script>
   {% set terme_voisin, proches = voisins %}
   {% if proches %}
   <section class="bloc voisins" aria-labelledby="t-voisins">

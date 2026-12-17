@@ -131,6 +131,7 @@ def _est_image(x) -> bool:
 templates.env.tests["images"] = lambda v: all(_est_image(x) for x in v)
 templates.env.filters["date_fr"] = date_fr
 templates.env.filters["img"] = image_url
+templates.env.filters["grande"] = lambda u: re.sub(r"([?&]width=)\d+", r"\g<1>1280", u) if isinstance(u, str) else u
 templates.env.filters["domaine"] = lambda u: u.split("//", 1)[-1].split("/", 1)[0].removeprefix("www.")
 templates.env.add_extension("jinja2.ext.do")
 templates.env.filters["tojson_ld"] = lambda d: json.dumps(d, ensure_ascii=False).replace("</", "<\\/")
@@ -217,7 +218,16 @@ def inscription(request: Request):
 
 
 INES_URL = os.environ.get("WEBALL_INES_PUBLIC_URL", "https://ines.weballone.com").rstrip("/")
-templates.env.globals.update(INES_URL=INES_URL, est_moderateur=lambda r: membres.est_moderateur(membre_de(r)))
+templates.env.globals.update(INES_URL=INES_URL, est_moderateur=lambda r: membres.est_moderateur(membre_de(r)),
+                             csrf_de=lambda r: session_de(r).get("csrf", ""))
+
+
+def _moderateur_csrf(request: Request, jeton: str) -> None:
+    """Actions des modérateurs sur une fiche : modérateur connecté et jeton anti-CSRF de sa session."""
+    if not membres.est_moderateur(membre_de(request)):
+        raise HTTPException(403)
+    if not membres.csrf_valide(session_de(request), jeton):
+        raise HTTPException(400, "Jeton de sécurité invalide : recharge la page")
 
 
 @app.get("/espace")
@@ -318,7 +328,7 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
             "resultat_net": _euros(fin.get("resultat_net"), fin.get("annee")), "fiche": rne.get("fiche")}.items() if v}
         d["comite_direction"] = [{"nom": x["nom"], "poste": x.get("qualite")} for x in rne.get("dirigeants") or []] or None
     # Galerie (Wikimedia Commons) : portraits, logos, photos
-    d["galerie_photos"] = [i for i in f.get("images") or [] if isinstance(i, str)][:16] or None
+    d["galerie_photos"] = [i for i in f.get("images") or [] if isinstance(i, str)][:16] or None  # filtrée à l'import
     # Pages clés du site officiel, publications scientifiques
     site = f.get("site_officiel") or {}
     d["site_officiel_pages"] = site.get("pages") or None
@@ -340,12 +350,37 @@ def _euros(n, annee) -> str | None:
     return f"{n:,.0f} €".replace(",", " ") + (f" ({annee})" if annee else "")
 
 
+@app.post("/fiche/{element_id}/galerie")
+async def moderer_galerie(element_id: int, request: Request, db: Session = Depends(get_db)):
+    """Modérateurs : retirer une photo de la galerie (pour de bon) ou la choisir comme photo principale."""
+    form = await _formulaire(request)
+    _moderateur_csrf(request, str(form.get("csrf") or ""))
+    el = db.get(Element, element_id)
+    if not el or el.type_slug not in TYPES_PAR_SLUG:
+        raise HTTPException(404)
+    url, action = str(form.get("url") or ""), form.get("action")
+    d = dict(el.donnees or {})
+    galerie = list(d.get("galerie_photos") or [])
+    if url not in galerie or action not in ("retirer", "principale"):
+        raise HTTPException(422, "Photo inconnue")
+    if action == "retirer":
+        galerie.remove(url)
+        d["galerie_photos"] = galerie or None
+        d["photos_retirees"] = sorted({*(d.get("photos_retirees") or []), url})
+    else:
+        el.image = url
+        d["image_choisie"] = True
+    el.donnees = d
+    db.commit()
+    etat = "retiree" if action == "retirer" else "principale"
+    return RedirectResponse(f"{url_fiche(el)}?galerie={etat}#galerie", status_code=303)
+
+
 @app.post("/fiche/{element_id}/enrichir")
 async def enrichir_fiche(element_id: int, request: Request, db: Session = Depends(get_db)):
     """Bouton « Enrichir la fiche » (modérateurs) : INES identifie la fiche dans Wikidata, rassemble tout ce
     qu'il trouve (Wikidata, Brave, registre, site officiel, Perplexity…) et la republie ici."""
-    if not membres.est_moderateur(membre_de(request)):
-        raise HTTPException(403)
+    _moderateur_csrf(request, (await _formulaire(request)).get("csrf", ""))
     el = db.get(Element, element_id)
     if not el or el.type_slug not in TYPES_PAR_SLUG:
         raise HTTPException(404)
@@ -413,8 +448,8 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
     el.description = (f.get("resume") or el.description) if (suit_ines or court) \
         else (el.description or f.get("resume") or None)
     image = f.get("image") or f.get("logo")
-    if image and (suit_ines or not el.image):
-        el.image = image
+    if image and (suit_ines or not el.image) and not (el.donnees or {}).get("image_choisie"):
+        el.image = image  # une photo principale choisie par un modérateur n'est jamais remplacée
     donnees = dict(el.donnees or {})
     for k, v in _champs_ines(type_slug, f).items():
         if suit_ines or k in ("wikidata_id", "sources", "relations", "actualites", "videos", "liens_web",
@@ -422,6 +457,9 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
                               "biographie_sources", "fortune", "chiffre_affaires", "capitalisation") \
                 or vide_champ(donnees.get(k)):
             donnees[k] = v
+    if donnees.get("galerie_photos"):  # photos retirées par un modérateur : elles ne reviennent pas
+        retirees = set(donnees.get("photos_retirees") or [])
+        donnees["galerie_photos"] = [u for u in donnees["galerie_photos"] if u not in retirees] or None
     el.donnees = donnees
     db.flush()
     if categorie and not db.execute(select(element_categorie).where(
