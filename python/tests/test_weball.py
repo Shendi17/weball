@@ -458,6 +458,7 @@ def test_categorie_en_tete_galerie_et_bouton_enrichir(monkeypatch):
     page = client.get("/classeur/personnalite/barack-obama").text
     assert "homme d'État américain" in page and "Président.</p>" not in page  # texte court remplacé
     assert "Galerie photos" in page and "Obama2.jpg" in page
+    assert '<div class="galerie">' in page and '<img src="https://commons.wikimedia.org/wiki/Special:FilePath/Obama2.jpg' in page
     if f["categorie"]:
         assert 'class="categories-fiche"' in page
     assert "Enrichir la fiche avec INES" not in page  # réservé aux modérateurs

@@ -120,9 +120,15 @@ def canonique(request: Request) -> str:
 
 templates.env.globals.update(url_fiche=url_fiche, canonique=canonique, SITE_URL=SITE_URL)
 templates.env.globals["libelle"] = libelle
-templates.env.tests["images"] = lambda v: all(
-    isinstance(x, str) and x.startswith("http") and x.lower().rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "webp", "gif", "svg")
-    for x in v)
+def _est_image(x) -> bool:
+    """Adresse d'image, y compris « …/Special:FilePath/Photo.jpg?width=800 » de Wikimedia Commons."""
+    if not (isinstance(x, str) and x.startswith("http")):
+        return False
+    chemin = x.split("?", 1)[0].split("#", 1)[0].lower()
+    return chemin.rsplit(".", 1)[-1] in ("jpg", "jpeg", "png", "webp", "gif", "svg", "tif", "tiff")
+
+
+templates.env.tests["images"] = lambda v: all(_est_image(x) for x in v)
 templates.env.filters["date_fr"] = date_fr
 templates.env.filters["img"] = image_url
 templates.env.filters["domaine"] = lambda u: u.split("//", 1)[-1].split("/", 1)[0].removeprefix("www.")
