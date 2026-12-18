@@ -17,11 +17,12 @@ from datetime import UTC, datetime
 from urllib.parse import parse_qs, quote
 
 from slugify import slugify
-from sqlalchemy import String, func, insert, or_, select
+from sqlalchemy import String, delete, func, insert, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from . import arbre, ines, membres
 from .catalogue import OUTILS
+from .classement import categorie_du_genre
 from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
 from .db import Base, Element, Proposition, Terme, element_categorie, element_terme, element_type, make_session_factory
 
@@ -488,6 +489,13 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
         donnees["galerie_photos"] = [u for u in donnees["galerie_photos"] if u not in retirees] or None
     el.donnees = donnees
     poser_termes(db, el, f.get("termes_choisis"), remplacer=False)
+    # Le genre impose la catégorie ACTIVE (weball/classement.py) : badges et catégorie ne se contredisent pas
+    imposee = categorie_du_genre(type_slug, next((t.slug for t in el.termes if t.kind == "genre"), None), cats)
+    if imposee:
+        db.execute(delete(element_categorie).where(element_categorie.c.element_id == el.id,
+                                                   element_categorie.c.type_slug == type_slug,
+                                                   element_categorie.c.categorie_slug != imposee))
+        categorie = imposee
     db.flush()
     if categorie and not db.execute(select(element_categorie).where(
             element_categorie.c.element_id == el.id, element_categorie.c.type_slug == el.type_slug,

@@ -2,9 +2,9 @@
 
 Classement fait à la main (15/12/2026) d'après le statut juridique de chaque autorité.
 Les fiches dont le statut ne correspond à aucune catégorie (ministère, préfecture, HEC,
-Institut Pasteur) restent sans catégorie plutôt que mal classées. Les personnalités sont
-rangées d'après leur genre de l'ancienne base, dans les catégories propres aux personnalités
-créées dans INES le 15/12/2026 ; les « Personnalités atypiques » sont rangées une à une.
+Institut Pasteur) ont été rangées à la revue du 18/12/2026. Les personnalités sont rangées
+d'après leur genre (weball/classement.py : un genre = une catégorie, « Politique » → « Politique
+et gouvernance ») ; les « Personnalités atypiques » sont rangées une à une.
 
 Idempotent : relancer après chaque import.
     python -m tools.classer_fiches [--url sqlite:///weball.db]
@@ -13,6 +13,7 @@ import argparse
 
 from sqlalchemy import delete, insert, select
 
+from weball.classement import categorie_du_genre
 from weball.db import DATABASE_URL, Base, Element, element_categorie, element_type, make_session_factory
 
 # (type principal, slug de la fiche) → [(type, catégorie ou None), ...]
@@ -42,25 +43,16 @@ CLASSEMENT = {
     ("autorite", "musee-du-louvre"): [("autorite", "etablissement-public"), ("office", "culture-loisirs")],
     ("autorite", "opera-national-de-paris"): [("autorite", "etablissement-public"), ("office", "culture-loisirs")],
     ("autorite", "comedie-francaise"): [("autorite", "etablissement-public"), ("office", "culture-loisirs")],
+    # Rangées après la revue du 18/12/2026 (statut juridique)
+    ("autorite", "ministere-de-l-interieur"): [("autorite", "etablissement-public")],
+    ("autorite", "prefecture-de-police-de-paris"): [("autorite", "etablissement-public")],
+    ("autorite", "hec-paris"): [("autorite", "etablissement-public")],
+    ("autorite", "institut-pasteur"): [("autorite", "association")],
+    ("autorite", "adobe"): [("autorite", "entreprise")],
 }
 
-# Genre de l'ancienne base → catégorie de Personnalité
-GENRES_PERSONNALITE = {
-    "Inventeur": "scientifique-inventeur", "Chercheur": "scientifique-inventeur",
-    "Musicien": "artiste", "Acteur": "artiste", "Réalisateur": "artiste", "Designer": "artiste",
-    "Philosophe": "ecrivain-penseur", "Penseur": "ecrivain-penseur", "Écrivain": "ecrivain-penseur",
-    "Conférencier": "ecrivain-penseur",
-    "Politique": "dirigeant-entrepreneur", "Entrepreneur": "dirigeant-entrepreneur",
-    "Sportif": "sportif-aventurier",
-    "Personnalité Historique": "figure-historique", "Militaire": "figure-historique",
-    "Héros/Légende": "figure-historique",
-    "Personnalité Mystique": "guide-spirituel", "Yogi": "guide-spirituel",
-    "Influenceur": "createur-contenu",
-}
-PERSONNALITES = {  # quand le genre ne suffit pas (« Personnalité atypique ») ou se trompe
-    "steve-jobs": "dirigeant-entrepreneur", "banksy": "artiste", "harry-houdini": "artiste",
-    "diogene-de-sinope": "ecrivain-penseur", "felix-baumgartner": "sportif-aventurier",
-    "temple-grandin": "scientifique-inventeur",
+PERSONNALITES = {  # « Personnalité atypique » : trop large pour décider de la catégorie, rangées une à une
+    "felix-baumgartner": "sportif-aventurier", "theodore-kaczynski": "ecrivain-penseur",
 }
 
 
@@ -68,8 +60,8 @@ def _classement_personnalites(db) -> dict:
     from weball.db import Terme
     classement = {}
     for el in db.scalars(select(Element).where(Element.type_slug == "personnalite")):
-        cats = {PERSONNALITES.get(el.slug)} if el.slug in PERSONNALITES else \
-               {GENRES_PERSONNALITE[t.nom] for t in el.termes if t.kind == "genre" and t.nom in GENRES_PERSONNALITE}
+        cats = {PERSONNALITES[el.slug]} if el.slug in PERSONNALITES else \
+               {c for t in el.termes if t.kind == "genre" and (c := categorie_du_genre("personnalite", t.slug))}
         if cats:
             classement[("personnalite", el.slug)] = [("personnalite", c) for c in sorted(cats)]
     return classement
