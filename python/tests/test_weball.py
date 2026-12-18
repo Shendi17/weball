@@ -460,7 +460,7 @@ def test_categorie_en_tete_galerie_et_bouton_enrichir(monkeypatch):
     assert "Galerie photos" in page and "Obama2.jpg" in page
     assert '<div class="galerie portfolio">' in page and '<img src="https://commons.wikimedia.org/wiki/Special:FilePath/Obama2.jpg' in page
     if f["categorie"]:
-        assert 'class="categories-fiche"' in page
+        assert 'class="classement"' in page and 'niveau-active' in page
     assert "Enrichir la fiche avec INES" not in page  # réservé aux modérateurs
     assert client.post("/fiche/1/enrichir").status_code in (401, 403)
 
@@ -499,3 +499,33 @@ def test_galerie_moderee(monkeypatch):
     with Session() as db:
         el = db.get(Element, eid)
         assert el.donnees["galerie_photos"] == [photos[0], photos[2]] and el.image == photos[2]
+
+
+def test_classement_et_badges_choisis_par_ines(monkeypatch):
+    """Les badges (genre › spécialité) choisis par INES sont posés sur une fiche qui n'en a pas, jamais par-dessus."""
+    from weball.db import Terme
+    monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
+    client, Session = _client()
+    with Session() as db:
+        g = Terme(type_slug="personnalite", kind="genre", slug="politique", nom="Politique")
+        db.add(g)
+        db.flush()
+        db.add(Terme(type_slug="personnalite", kind="categorie", slug="president", nom="Président", parent_id=g.id))
+        db.commit()
+    f = {"qid": "Q22686", "title": "Donald Trump", "type_slug": "personnalite",
+         "termes_choisis": [{"kind": "genre", "slug": "politique"}, {"kind": "categorie", "slug": "president"},
+                            {"kind": "genre", "slug": "inconnu"}]}
+    r = client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"})
+    eid = r.json()["id"]
+    page = client.get("/classeur/personnalite/donald-trump").text
+    assert 'class="classement"' in page and 'class="terme-genre" href="/classeur/personnalite?genre=politique"' in page
+    assert ">Président</a>" in page
+    with Session() as db:
+        el = db.get(Element, eid)
+        charge = main.charge_enrichissement(db, el)
+        assert charge["termes"] == [{"kind": "genre", "slug": "politique"}, {"kind": "categorie", "slug": "president"}]
+        assert charge["termes_possibles"][0]["specialites"] == [{"slug": "president", "nom": "Président"}]
+    f["termes_choisis"] = [{"kind": "genre", "slug": "politique"}]  # un nouvel avis d'INES n'écrase pas les badges posés
+    client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"})
+    with Session() as db:
+        assert len(db.get(Element, eid).termes) == 2
