@@ -89,8 +89,18 @@ function sansImage(img) {
         <h1>{{ el.titre }}</h1>
         {% if el.sous_titre %}<p class="chapo">{{ el.sous_titre }}</p>{% endif %}
         {% set chemins_cats = [] %}{% for g, t, chemins in rangements %}{% for ch in chemins %}{% do chemins_cats.append((g, t, ch)) %}{% endfor %}{% endfor %}
-        {% if chemins_cats %}<p class="categories-fiche">Classée dans {% for g, t, ch in chemins_cats %}<a href="/{{ g.slug }}/{{ t.slug }}/categorie/{{ ch[-1].slug }}">{{ t.nom }} › {{ ch|map(attribute='nom')|join(' › ') }}</a>{% endfor %}</p>{% endif %}
-        {% if el.termes %}<p class="termes">{% for t in el.termes %}<a class="terme-{{ t.kind }}" href="/{{ groupe.slug }}/{{ type.slug }}?{{ 'genre' if t.kind == 'genre' else 'categorie' }}={{ t.slug }}">{{ t.nom }}</a>{% endfor %}</p>{% endif %}
+        {# Classement en un seul fil : type › catégorie ACTIVE (INES) › genre › spécialité #}
+        {% set genres = el.termes|selectattr('kind', 'equalto', 'genre')|list %}
+        {% set specialites = el.termes|selectattr('kind', 'equalto', 'categorie')|list %}
+        <nav class="classement" aria-label="Classement de la fiche"><span class="classement-titre">Classement</span>
+          <ol>
+            <li><a href="/{{ groupe.slug }}/{{ type.slug }}">{{ type.nom }}</a></li>
+            {%- for g, t, ch in chemins_cats if t.slug == type.slug %}{% for c in ch %}<li><a class="niveau-active" href="/{{ g.slug }}/{{ t.slug }}/categorie/{{ c.slug }}">{{ c.nom }}</a></li>{% endfor %}{% endfor %}
+            {%- for t in genres %}<li><a class="terme-genre" href="/{{ groupe.slug }}/{{ type.slug }}?genre={{ t.slug }}">{{ t.nom }}</a></li>{% endfor %}
+            {%- for t in specialites %}<li><a class="terme-categorie" href="/{{ groupe.slug }}/{{ type.slug }}?categorie={{ t.slug }}">{{ t.nom }}</a></li>{% endfor %}
+          </ol>
+          {%- for g, t, ch in chemins_cats if t.slug != type.slug %}<p class="classement-aussi">Aussi dans <a href="/{{ g.slug }}/{{ t.slug }}/categorie/{{ ch[-1].slug }}">{{ t.nom }} › {{ ch|map(attribute='nom')|join(' › ') }}</a></p>{% endfor %}
+        </nav>
         {% if vue.faits %}
         <dl class="faits-cles">{% for lib, v, note in vue.faits %}<div><dt>{{ lib }}</dt><dd>{{ v }}{% if note %} <small>({{ note }})</small>{% endif %}</dd></div>{% endfor %}</dl>
         {% endif %}

@@ -6,56 +6,63 @@
     "slug": "artiste",
     "nom": "Artiste",
     "description": "Musique, cinéma, peinture, scène et arts visuels.",
-    "octave_id": null,
+    "octave_id": "ft-profil-pers-phy",
     "enfants": []
    },
    {
     "slug": "ecrivain-penseur",
     "nom": "Écrivain et penseur",
     "description": "Écrivains, philosophes, intellectuels.",
-    "octave_id": null,
+    "octave_id": "ft-profil-pers-phy",
     "enfants": []
    },
    {
     "slug": "scientifique-inventeur",
     "nom": "Scientifique et inventeur",
     "description": "Chercheurs, savants, inventeurs.",
-    "octave_id": null,
+    "octave_id": "ft-profil-pers-phy",
     "enfants": []
    },
    {
     "slug": "dirigeant-entrepreneur",
     "nom": "Dirigeant et entrepreneur",
-    "description": "Chefs d'État, responsables politiques, entrepreneurs.",
-    "octave_id": null,
+    "description": "Entrepreneurs, chefs d'entreprise, investisseurs.",
+    "octave_id": "ft-profil-pers-phy",
+    "enfants": []
+   },
+   {
+    "slug": "politique-gouvernance",
+    "nom": "Politique et gouvernance",
+    "description": "Chefs d'État, élus, diplomates, militants et figures de l'engagement civique.",
+    "octave_id": "ft-profil-pers-phy",
     "enfants": []
    },
    {
     "slug": "sportif-aventurier",
     "nom": "Sportif et aventurier",
     "description": "Athlètes, explorateurs, aventuriers.",
-    "octave_id": null,
+    "octave_id": "ft-profil-pers-phy",
     "enfants": []
    },
    {
     "slug": "figure-historique",
     "nom": "Figure historique et légendaire",
     "description": "Souverains, conquérants, héros et légendes.",
-    "octave_id": null,
+    "octave_id": "ft-profil-pers-phy",
     "enfants": []
    },
    {
     "slug": "guide-spirituel",
     "nom": "Guide spirituel",
     "description": "Maîtres spirituels, yogis, mystiques.",
-    "octave_id": null,
+    "octave_id": "ft-profil-pers-phy",
     "enfants": []
    },
    {
     "slug": "createur-contenu",
     "nom": "Créateur de contenu",
     "description": "Influenceurs, vidéastes, animateurs.",
-    "octave_id": null,
+    "octave_id": "ft-profil-pers-phy",
     "enfants": []
    }
   ]

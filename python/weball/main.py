@@ -17,11 +17,12 @@ from datetime import UTC, datetime
 from urllib.parse import parse_qs, quote
 
 from slugify import slugify
-from sqlalchemy import String, func, insert, or_, select
+from sqlalchemy import String, delete, func, insert, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from . import arbre, ines, membres
 from .catalogue import OUTILS
+from .classement import categorie_du_genre
 from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
 from .db import Base, Element, Proposition, Terme, element_categorie, element_terme, element_type, make_session_factory
 
@@ -350,6 +351,38 @@ def _euros(n, annee) -> str | None:
     return f"{n:,.0f} €".replace(",", " ") + (f" ({annee})" if annee else "")
 
 
+def vocabulaire_termes(db: Session, type_slug: str) -> list[dict]:
+    """Genres du type et leurs spécialités : la liste où INES choisit les badges d'une fiche."""
+    genres = db.scalars(select(Terme).where(Terme.type_slug == type_slug, Terme.kind == "genre").order_by(Terme.ordre)).all()
+    return [{"slug": g.slug, "nom": g.nom, "specialites": [{"slug": c.slug, "nom": c.nom} for c in g.enfants]}
+            for g in genres]
+
+
+def charge_enrichissement(db: Session, el: Element) -> dict:
+    """Ce que Weball envoie à INES pour enrichir une fiche (bouton « Enrichir la fiche », tools/)."""
+    return {"titre": el.titre, "type_slug": el.type_slug, "description": el.description, "weball_id": el.id,
+            "wikidata_id": (el.donnees or {}).get("wikidata_id"),
+            "categorie": next((c for t, c in db.execute(
+                select(element_categorie.c.type_slug, element_categorie.c.categorie_slug)
+                .where(element_categorie.c.element_id == el.id)) if t == el.type_slug), None),
+            "categories": [{"slug": c, "nom": n.strip()} for c, n in next(
+                (cs for g, ts in _choix_types() for t, cs in ts if t.slug == el.type_slug), [])],
+            "termes": [{"kind": t.kind, "slug": t.slug} for t in el.termes],
+            "termes_possibles": vocabulaire_termes(db, el.type_slug)}
+
+
+def poser_termes(db: Session, el: Element, choix, remplacer: bool) -> None:
+    """Badges choisis par INES ([{kind, slug}]) : posés si la fiche n'en a pas encore (ou si elle suit INES)."""
+    if not isinstance(choix, list) or (el.termes and not remplacer):
+        return
+    voulus = [db.scalar(select(Terme).where(Terme.type_slug == el.type_slug, Terme.kind == c.get("kind"),
+                                            Terme.slug == c.get("slug")))
+              for c in choix if isinstance(c, dict) and c.get("kind") in ("genre", "categorie")]
+    voulus = [t for t in voulus if t]
+    if voulus:
+        el.termes = list(dict.fromkeys(voulus))
+
+
 @app.post("/fiche/{element_id}/galerie")
 async def moderer_galerie(element_id: int, request: Request, db: Session = Depends(get_db)):
     """Modérateurs : retirer une photo de la galerie (pour de bon) ou la choisir comme photo principale."""
@@ -389,13 +422,7 @@ async def enrichir_fiche(element_id: int, request: Request, db: Session = Depend
     try:
         async with httpx.AsyncClient(timeout=240) as client:
             r = await client.post(f"{base}/api/weball/enrichir", headers={"Authorization": f"Bearer {API_TOKEN}"},
-                                  json={"titre": el.titre, "type_slug": el.type_slug, "description": el.description, "weball_id": el.id,
-                                        "wikidata_id": (el.donnees or {}).get("wikidata_id"),
-                                        "categorie": next((c for t, c in db.execute(
-                                            select(element_categorie.c.type_slug, element_categorie.c.categorie_slug)
-                                            .where(element_categorie.c.element_id == el.id)) if t == el.type_slug), None),
-                                        "categories": [{"slug": c, "nom": n} for c, n in next(
-                                            (cs for g, ts in _choix_types() for t, cs in ts if t.slug == el.type_slug), [])]})
+                                  json=charge_enrichissement(db, el))
         etat = "1" if r.status_code == 200 else (r.json().get("detail") if r.headers.get("content-type", "").startswith("application/json") else None) or "INES n'a pas pu enrichir la fiche"
     except httpx.HTTPError:
         etat = "INES ne répond pas pour le moment"
@@ -461,6 +488,14 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
         retirees = set(donnees.get("photos_retirees") or [])
         donnees["galerie_photos"] = [u for u in donnees["galerie_photos"] if u not in retirees] or None
     el.donnees = donnees
+    poser_termes(db, el, f.get("termes_choisis"), remplacer=False)
+    # Le genre impose la catégorie ACTIVE (weball/classement.py) : badges et catégorie ne se contredisent pas
+    imposee = categorie_du_genre(type_slug, next((t.slug for t in el.termes if t.kind == "genre"), None), cats)
+    if imposee:
+        db.execute(delete(element_categorie).where(element_categorie.c.element_id == el.id,
+                                                   element_categorie.c.type_slug == type_slug,
+                                                   element_categorie.c.categorie_slug != imposee))
+        categorie = imposee
     db.flush()
     if categorie and not db.execute(select(element_categorie).where(
             element_categorie.c.element_id == el.id, element_categorie.c.type_slug == el.type_slug,

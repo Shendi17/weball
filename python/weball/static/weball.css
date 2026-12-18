@@ -406,3 +406,17 @@ a.chiffre:hover { border-color: var(--c, var(--encre)); }
 .v-compte { color: #fff; text-align: center; margin: .5rem 0 0; font-size: .85rem; opacity: .8; }
 .maj { margin-top: 2rem; font-size: .8rem; color: var(--doux); }
 .maj a { color: inherit; }
+
+/* Classement en un seul fil (type › catégorie › genre › spécialité), 18/12/2026 */
+.classement { margin: .5rem 0 .8rem; }
+.classement-titre { display: block; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--doux); margin-bottom: .3rem; }
+.classement ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.classement li { display: flex; align-items: center; gap: .3rem; }
+.classement li + li::before { content: "›"; color: var(--doux); }
+.classement a { display: inline-block; padding: .22rem .7rem; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: .9rem;
+  border: 1px solid var(--ligne); background: var(--carte); color: var(--encre); }
+.classement a.niveau-active { border-color: var(--c); }
+.classement a.terme-genre { background: var(--c); border-color: var(--c); color: #fff; }
+.classement a.terme-categorie { border-color: var(--c); color: var(--c); }
+.classement a:hover { filter: brightness(.95); text-decoration: underline; }
+.classement-aussi { margin: .35rem 0 0; font-size: .85rem; color: var(--doux); }
