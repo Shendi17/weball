@@ -274,6 +274,11 @@ def admin(request: Request, db: Session = Depends(get_db)):
 API_TOKEN = os.environ.get("WEBALL_API_TOKEN", "")
 
 
+FAITS_PAR_TYPE = ("date_publication", "auteur", "genre", "langue_originale", "nombre_pages", "realisateur", "duree",
+                  "nom_scientifique", "statut_conservation", "superficie", "chef_executif", "pays_origine",
+                  "inventeur", "decerne_par", "sport", "debut", "fin", "lieu", "serie", "taille")
+
+
 def _champs_ines(type_slug: str, f: dict) -> dict:
     """Données normalisées d'INES (app/services/entites.py) → champs `donnees` de la fiche Weball."""
     faits = f.get("faits") or {}
@@ -294,6 +299,10 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
     for k in ("fortune", "chiffre_affaires", "resultat_net", "capitalisation", "actif_total", "population",
               "nom_officiel", "surnom"):
         d[k] = faits.get(k)
+    # Faits propres aux autres types : œuvre, espèce, lieu, prix, sport… (« En bref » de la fiche)
+    if type_slug not in ("personnalite", "autorite"):
+        for k in FAITS_PAR_TYPE:
+            d[k] = faits.get(k)
     # Veille web (Brave) : actualités, vidéos et pages de référence + bases de référence (Wikidata)
     d["actualites"] = [{"titre": a.get("titre"), "url": a.get("url"), "date": a.get("date"), "plateforme": a.get("source")}
                        for a in f.get("actualites") or [] if a.get("url")] or None
@@ -526,6 +535,12 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
     db.flush()
     if categorie:
         ranger(db, el, el.type_slug, categorie)
+    # Types secondaires proposés par INES (BNP Paribas : Autorité, et aussi Banque) : ajoutés, jamais retirés
+    deja = set(db.scalars(select(element_type.c.type_slug).where(element_type.c.element_id == el.id)))
+    for t in (f.get("types") or [])[1:]:
+        if t in TYPES_PAR_SLUG and t != el.type_slug and t not in deja:
+            db.execute(insert(element_type).values(element_id=el.id, type_slug=t))
+            deja.add(t)
     db.commit()
     return {"cree": cree, "id": el.id, "url": SITE_URL + url_fiche(el)}
 

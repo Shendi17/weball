@@ -66,6 +66,11 @@ LIBELLES = {
     "role": "Rôle", "issue": "Issue", "resolution": "Résolution", "adversaire": "Adversaire", "conflit": "Conflit",
     "domaine": "Domaine", "impact": "Impact", "heritage": "Héritage", "partenaire": "Partenaire",
     "projet": "Projet", "artiste": "Avec", "total": "Total", "plateforme": "Plateforme", "auteur": "Auteur",
+    "date_publication": "Publication", "genre": "Genre", "langue_originale": "Langue originale",
+    "nombre_pages": "Pages", "nom_scientifique": "Nom scientifique", "statut_conservation": "Statut de conservation",
+    "superficie": "Superficie", "chef_executif": "Dirigé par", "pays_origine": "Pays d'origine",
+    "inventeur": "Inventé par", "decerne_par": "Décerné par", "sport": "Sport", "debut": "Début", "fin": "Fin",
+    "lieu": "Lieu", "serie": "Série", "taille": "Taille",
 }
 
 

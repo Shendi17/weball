@@ -549,3 +549,18 @@ def test_migrer_classement_des_badges():
         assert r["inconnues"] == []
         assert db.scalars(select(element_categorie.c.categorie_slug)
                           .where(element_categorie.c.element_id == el.id)).all() == ["activiste"]
+
+
+def test_types_secondaires_et_faits_par_type(monkeypatch):
+    """INES propose les types secondaires et les faits propres au type (œuvre, espèce…) : affichés en « En bref »."""
+    monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
+    client, Session = _client()
+    f = {"qid": "Q25338", "title": "Le Petit Prince", "type_slug": "publication", "categorie": "livre",
+         "types": ["publication", "media", "inconnu"],
+         "faits": {"date_publication": "1943-04-06", "auteur": "Antoine de Saint-Exupéry", "genre": "conte"}}
+    eid = client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"}).json()["id"]
+    with Session() as db:
+        from weball.db import element_type
+        assert db.scalars(select(element_type.c.type_slug).where(element_type.c.element_id == eid)).all() == ["media"]
+    page = client.get("/registre/publication/le-petit-prince").text
+    assert "En bref" in page and "Antoine de Saint-Exupéry" in page and "Publication" in page and "1943" in page
