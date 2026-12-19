@@ -5,12 +5,12 @@ os.environ["WEBALL_DATABASE_URL"] = "sqlite://"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
-from sqlalchemy import create_engine  # noqa: E402
+from sqlalchemy import create_engine, select  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from tools.import_mysql_dump import importer, parse_dump  # noqa: E402
 from weball import main  # noqa: E402
-from weball.db import Base, Element  # noqa: E402
+from weball.db import Base, Element, element_categorie  # noqa: E402
 
 DUMP = r"""
 CREATE TABLE `personnalite_types` (
@@ -81,8 +81,10 @@ def test_import_et_pages():
         assert doublon.slug == "frida-kahlo-2" and "date_deces" not in doublon.donnees
 
     assert client.get("/").status_code == 200
-    page = client.get("/classeur/personnalite?categorie=artiste-peintre").text
-    assert "Frida Kahlo" in page and "frida-kahlo-2" not in page
+    # Anciens filtres par badge : redirigés vers la catégorie de l'arbre qui les remplace
+    r = client.get("/classeur/personnalite?genre=artiste", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/classeur/personnalite/categorie/arts-visuels"
+    assert client.get("/classeur/personnalite?categorie=artiste-peintre").status_code == 404
     fiche = client.get("/classeur/personnalite/frida-kahlo").text
     assert "Pies, para qué los quiero" in fiche and "frida@example.com" not in fiche
     assert client.get("/registre/personnalite/frida-kahlo").status_code == 404  # mauvais groupe
@@ -202,7 +204,9 @@ def test_arbre_active_et_types_multiples():
     from weball.catalogue import GROUPES
     assert [g.slug for g in GROUPES] == ["classeur", "collection", "guide", "registre", "selection"]
     repli = arbre.depuis_repli()
-    assert len(repli) == 25 and [c.nom for c in repli["entite"]][:3] == ["Terrestre", "Marin", "Aérien"]
+    assert len(repli) == 25 and [c.nom for c in repli["entite"]][:2] == ["Animal", "Végétal"]
+    assert [c.nom for c in arbre.chemin(repli["personnalite"], "politique-president")] == \
+        ["Politique et gouvernance", "Politique", "Président"]
     # Format de l'API INES /api/active-matrix/tree : Classes > types > catégories (niveaux 3 à 5)
     ines = arbre.depuis_ines([{"slug": "classeur", "children": [{"slug": "entite", "children": [
         {"name": "Marin", "slug": "marin", "order_index": 2, "children": [{"name": "Cétacé", "order_index": 1}]},
@@ -215,7 +219,7 @@ def test_arbre_active_et_types_multiples():
     with Session() as db:
         db.add(Element(type_slug="autorite", slug="musee-du-louvre", titre="Musée du Louvre", donnees={}))
         db.commit()
-        assert classer(db) == 2  # le Louvre, et Frida Kahlo rangée d'après son genre Artiste
+        assert classer(db) == 1
         db.commit()
     page = client.get("/classeur/autorite/categorie/etablissement-public").text
     assert "Musée du Louvre" in page and "Établissement public : autorités" in page
@@ -225,6 +229,8 @@ def test_arbre_active_et_types_multiples():
     fiche = client.get("/classeur/autorite/musee-du-louvre").text
     assert "Aussi dans" in fiche and "/collection/office/categorie/culture-loisirs" in fiche
     assert "noindex" in client.get("/classeur/entite/categorie/marin").text  # catégorie vide
+    page = client.get("/classeur/autorite/categorie/institution-culturelle").text  # niveau 4
+    assert "Musée du Louvre" in page
     assert client.get("/classeur/entite/categorie/inconnue").status_code == 404
     assert "/classeur/autorite/categorie/etablissement-public</loc>" in client.get("/sitemap.xml").text
 
@@ -501,68 +507,45 @@ def test_galerie_moderee(monkeypatch):
         assert el.donnees["galerie_photos"] == [photos[0], photos[2]] and el.image == photos[2]
 
 
-def test_classement_et_badges_choisis_par_ines(monkeypatch):
-    """Les badges (genre › spécialité) choisis par INES sont posés sur une fiche qui n'en a pas, jamais par-dessus."""
-    from weball.db import Terme
+def test_classement_sur_cinq_niveaux(monkeypatch):
+    """INES range la fiche à sa place la plus précise ; l'ancienne forme (badges) y mène aussi."""
     monkeypatch.setattr(main, "API_TOKEN", "jeton-test")
     client, Session = _client()
-    with Session() as db:
-        g = Terme(type_slug="personnalite", kind="genre", slug="politique", nom="Politique")
-        db.add(g)
-        db.flush()
-        db.add(Terme(type_slug="personnalite", kind="categorie", slug="president", nom="Président", parent_id=g.id))
-        db.commit()
-    f = {"qid": "Q22686", "title": "Donald Trump", "type_slug": "personnalite", "categorie": "dirigeant-entrepreneur",
-         "termes_choisis": [{"kind": "genre", "slug": "politique"}, {"kind": "categorie", "slug": "president"},
-                            {"kind": "genre", "slug": "inconnu"}]}
-    r = client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"})
-    eid = r.json()["id"]
+    f = {"qid": "Q22686", "title": "Donald Trump", "type_slug": "personnalite", "categorie": "politique-gouvernance"}
+    eid = client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"}).json()["id"]
+    f["termes_choisis"] = [{"kind": "genre", "slug": "politique"}, {"kind": "categorie", "slug": "politique-president"}]
+    f["categorie"] = None
+    client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"})
     page = client.get("/classeur/personnalite/donald-trump").text
-    assert 'class="classement"' in page and 'class="terme-genre" href="/classeur/personnalite?genre=politique"' in page
-    assert ">Président</a>" in page
-    assert 'href="/classeur/personnalite/categorie/politique-gouvernance">Politique et gouvernance</a>' in page  # imposée par le genre
-    with Session() as db:
-        el = db.get(Element, eid)
-        charge = main.charge_enrichissement(db, el)
-        assert charge["termes"] == [{"kind": "genre", "slug": "politique"}, {"kind": "categorie", "slug": "president"}]
-        assert charge["termes_possibles"][0]["specialites"] == [{"slug": "president", "nom": "Président"}]
-    f["termes_choisis"] = [{"kind": "genre", "slug": "politique"}]  # un nouvel avis d'INES n'écrase pas les badges posés
+    fil = page[page.index('class="classement"'):page.index("</nav>", page.index('class="classement"'))]
+    for nom in ("Politique et gouvernance", "Politique", "Président"):
+        assert f">{nom}</a>" in fil
+    f["categorie"] = "politique-gouvernance"  # une catégorie parente ne remplace pas la place plus précise
     client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"})
     with Session() as db:
-        assert len(db.get(Element, eid).termes) == 2
+        assert db.scalars(select(element_categorie.c.categorie_slug)
+                          .where(element_categorie.c.element_id == eid)).all() == ["politique-president"]
+        charge = main.charge_enrichissement(db, db.get(Element, eid))
+        assert charge["categorie"] == "politique-president"
+        assert {"slug": "politique-president", "nom": "Politique et gouvernance › Politique › Président"} in charge["categories"]
+    liste = client.get("/classeur/personnalite/categorie/politique-gouvernance").text
+    aside = liste[liste.index('class="filtres"'):liste.index("</aside>")]
+    assert "dans Politique et gouvernance" in aside and '/categorie/politique">Politique</a>' in aside
+    assert '/categorie/politique-president">Président</a>' in aside
 
 
-
-def test_classer_fiches_suit_le_genre():
-    from tools.classer_fiches import classer, _classement_personnalites
-    from weball.db import Terme, element_categorie
-    from sqlalchemy import select
+def test_migrer_classement_des_badges():
+    from tools.migrer_classement import migrer
+    from weball.db import Terme
     client, Session = _client()
     with Session() as db:
         g = Terme(type_slug="personnalite", kind="genre", slug="activiste", nom="Activiste")
         el = Element(type_slug="personnalite", slug="greta-thunberg", titre="Greta Thunberg", termes=[g])
         db.add(el)
         db.flush()
-        db.execute(element_categorie.insert().values(element_id=el.id, type_slug="personnalite", categorie_slug="ecrivain-penseur"))
-        assert classer(db, _classement_personnalites(db)) >= 1
-        assert db.scalars(select(element_categorie.c.categorie_slug).where(element_categorie.c.element_id == el.id)).all() == ["politique-gouvernance"]
-
-
-def test_affiner_range_les_genres_sous_leur_categorie():
-    from sqlalchemy import select
-    from weball.db import Terme, element_categorie
-    client, Session = _client()
-    with Session() as db:
-        g = Terme(type_slug="personnalite", kind="genre", slug="politique", nom="Politique")
-        db.add(Element(type_slug="personnalite", slug="barack-obama", titre="Barack Obama", termes=[g]))
-        db.commit()
-        eid = db.scalar(select(Element.id).where(Element.slug == "barack-obama"))
-        db.execute(element_categorie.insert().values(element_id=eid, type_slug="personnalite",
-                                                     categorie_slug="politique-gouvernance"))
-        db.commit()
-    page = client.get("/classeur/personnalite").text
-    aside = page[page.index('class="filtres"'):page.index("</aside>")]
-    assert 'class="filtres-section"><a href="/classeur/personnalite/categorie/politique-gouvernance">Politique et gouvernance' in aside
-    assert aside.index("Politique et gouvernance") < aside.index('?genre=politique')
-    page = client.get("/classeur/personnalite/categorie/politique-gouvernance?genre=politique")
-    assert page.status_code == 200 and "Barack Obama" in page.text and "dans Politique et gouvernance" in page.text
+        db.execute(element_categorie.insert().values(element_id=el.id, type_slug="personnalite",
+                                                     categorie_slug="ecrivain-penseur"))
+        r = migrer(db)
+        assert r["inconnues"] == []
+        assert db.scalars(select(element_categorie.c.categorie_slug)
+                          .where(element_categorie.c.element_id == el.id)).all() == ["activiste"]

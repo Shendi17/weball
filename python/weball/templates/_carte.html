@@ -1,4 +1,4 @@
-{% set etiquette = (el.termes|selectattr('kind', 'equalto', 'categorie')|first) or (el.termes|first) if el.termes else None %}
+{% set etiquette = categorie_principale(el) %}
 {% set extrait = el.donnees.get('resume') or el.description %}
 <a class="carte" href="{{ url_fiche(el) }}">
   <span class="carte-visuel {{ 'est-logo' if el.image is logo }}"><span class="initiale" aria-hidden="true">{{ el.titre[:1] }}</span>{% if el.image %}<img src="{{ el.image|img }}" alt="" width="250" height="275" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}</span>
