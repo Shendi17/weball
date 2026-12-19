@@ -14,7 +14,8 @@ from sqlalchemy import delete, insert, select
 from weball.db import DATABASE_URL, Base, Element, element_categorie, element_type, make_session_factory
 
 # (type principal, slug de la fiche) → [(type, catégorie ou None), ...]
-# (type principal, slug de la fiche) → [(type, catégorie la plus précise), ...] ; le premier est le type principal
+# (type principal, slug de la fiche) → [(type, catégorie la plus précise), ...] ; le premier est le type principal.
+# Les institutions sont d'abord des Autorités (une université : Autorité, et aussi École), comme dans INES.
 CLASSEMENT = {
     ("autorite", "airbus"): [('autorite', 'grande-entreprise')],
     ("autorite", "axa"): [('autorite', 'grande-entreprise')],
@@ -48,12 +49,13 @@ CLASSEMENT = {
     ("autorite", "prefecture-de-police-de-paris"): [('autorite', 'ministere-administration')],
     # Un item par Classe, ajoutés le 19/12/2026 pour repérer les trous de l'arbre
     ("plateforme", "fiverr"): [("plateforme", "services-independants"), ("autorite", "grande-entreprise")],
-    ("adhesion", "netflix"): [("adhesion", "abonnement"), ("plateforme", "streaming"), ("autorite", "grande-entreprise")],
+    ("plateforme", "netflix"): [("plateforme", "streaming"), ("adhesion", "abonnement"), ("instrument", "logiciel"),
+                                ("autorite", "grande-entreprise")],
     ("entite", "lion"): [("entite", "terrestre")],
     ("discipline", "judo"): [("discipline", "sport-de-combat")],
     ("concours", "prix-nobel"): [("concours", "prix-distinction")],
     ("publication", "le-petit-prince"): [("publication", "livre")],
-    ("ecole", "sorbonne-universite"): [("ecole", "universite"), ("autorite", "etablissement-enseignement")],
+    ("autorite", "sorbonne-universite"): [("autorite", "etablissement-enseignement"), ("ecole", "universite")],
     ("localite", "paris"): [("localite", "territoire-terrestre")],
     ("instrument", "linux"): [("instrument", "logiciel")],
 }
