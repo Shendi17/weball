@@ -420,3 +420,10 @@ a.chiffre:hover { border-color: var(--c, var(--encre)); }
 .classement a.terme-categorie { border-color: var(--c); color: var(--c); }
 .classement a:hover { filter: brightness(.95); text-decoration: underline; }
 .classement-aussi { margin: .35rem 0 0; font-size: .85rem; color: var(--doux); }
+
+/* Affiner : genres rangés sous leur catégorie ACTIVE, comme le classement des fiches */
+.filtres-section { margin: 1rem 0 .3rem; padding-top: .6rem; border-top: 1px solid var(--ligne); font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--doux); }
+.filtres-section a { color: inherit; text-decoration: none; }
+.filtres-section a:hover { color: var(--c, inherit); text-decoration: underline; }
+.filtres details { margin-left: .15rem; }
+.filtres-titre small { font: 400 .8rem var(--sans, inherit); color: var(--doux); }
