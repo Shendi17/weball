@@ -81,7 +81,10 @@ class Element(Base):
     cree_le: Mapped[datetime] = mapped_column(DateTime, default=_maintenant)
     modifie_le: Mapped[datetime] = mapped_column(DateTime, default=_maintenant, onupdate=_maintenant)
 
+    # Anciens badges du site PHP (genre › spécialité) : devenus les niveaux 4 et 5 de l'arbre ACTIVE (19/12/2026),
+    # gardés pour mémoire mais plus affichés.
     termes: Mapped[list[Terme]] = relationship(secondary=element_terme, order_by=Terme.ordre)
+    classements: Mapped[list["ElementCategorie"]] = relationship(viewonly=True, lazy="selectin")
 
 
 class Proposition(Base):
@@ -111,3 +114,8 @@ class Proposition(Base):
 def make_session_factory(url: str = DATABASE_URL):
     engine = create_engine(url, future=True)
     return engine, sessionmaker(engine, expire_on_commit=False)
+
+
+class ElementCategorie(Base):
+    """Lecture de `element_categorie` : où une fiche est rangée dans l'arbre ACTIVE."""
+    __table__ = element_categorie

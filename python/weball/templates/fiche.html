@@ -89,15 +89,11 @@ function sansImage(img) {
         <h1>{{ el.titre }}</h1>
         {% if el.sous_titre %}<p class="chapo">{{ el.sous_titre }}</p>{% endif %}
         {% set chemins_cats = [] %}{% for g, t, chemins in rangements %}{% for ch in chemins %}{% do chemins_cats.append((g, t, ch)) %}{% endfor %}{% endfor %}
-        {# Classement en un seul fil : type › catégorie ACTIVE (INES) › genre › spécialité #}
-        {% set genres = el.termes|selectattr('kind', 'equalto', 'genre')|list %}
-        {% set specialites = el.termes|selectattr('kind', 'equalto', 'categorie')|list %}
+        {# Classement en un seul fil : type › catégories de l'arbre ACTIVE (INES), jusqu'à 3 niveaux #}
         <nav class="classement" aria-label="Classement de la fiche"><span class="classement-titre">Classement</span>
           <ol>
             <li><a href="/{{ groupe.slug }}/{{ type.slug }}">{{ type.nom }}</a></li>
             {%- for g, t, ch in chemins_cats if t.slug == type.slug %}{% for c in ch %}<li><a class="niveau-active" href="/{{ g.slug }}/{{ t.slug }}/categorie/{{ c.slug }}">{{ c.nom }}</a></li>{% endfor %}{% endfor %}
-            {%- for t in genres %}<li><a class="terme-genre" href="/{{ groupe.slug }}/{{ type.slug }}?genre={{ t.slug }}">{{ t.nom }}</a></li>{% endfor %}
-            {%- for t in specialites %}<li><a class="terme-categorie" href="/{{ groupe.slug }}/{{ type.slug }}?categorie={{ t.slug }}">{{ t.nom }}</a></li>{% endfor %}
           </ol>
           {%- for g, t, ch in chemins_cats if t.slug != type.slug %}<p class="classement-aussi">Aussi dans <a href="/{{ g.slug }}/{{ t.slug }}/categorie/{{ ch[-1].slug }}">{{ t.nom }} › {{ ch|map(attribute='nom')|join(' › ') }}</a></p>{% endfor %}
         </nav>
@@ -187,7 +183,7 @@ function sansImage(img) {
   <section class="bloc voisins" aria-labelledby="t-voisins">
     <h2 class="titre-bloc" id="t-voisins">Dans la même catégorie : {{ terme_voisin.nom }}</h2>
     <div class="cartes">{% for el in proches %}{% include "_carte.html" %}{% endfor %}</div>
-    <p><a class="bouton" href="/{{ groupe.slug }}/{{ type.slug }}?{{ 'genre' if terme_voisin.kind == 'genre' else 'categorie' }}={{ terme_voisin.slug }}">Voir toutes les fiches « {{ terme_voisin.nom }} »</a></p>
+    <p><a class="bouton" href="/{{ groupe.slug }}/{{ type.slug }}/categorie/{{ terme_voisin.slug }}">Voir toutes les fiches « {{ terme_voisin.nom }} »</a></p>
   </section>
   {% endif %}
 </div>

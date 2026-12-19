@@ -427,3 +427,6 @@ a.chiffre:hover { border-color: var(--c, var(--encre)); }
 .filtres-section a:hover { color: var(--c, inherit); text-decoration: underline; }
 .filtres details { margin-left: .15rem; }
 .filtres-titre small { font: 400 .8rem var(--sans, inherit); color: var(--doux); }
+.filtre-seul { margin: .35rem 0; }
+.filtres-section + ul { list-style: none; margin: 0 0 .4rem; padding-left: .2rem; }
+.filtres-section + ul li { padding: .1rem 0; }

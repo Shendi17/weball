@@ -1,10 +1,8 @@
-"""Range les fiches existantes dans l'arbre ACTIVE et leur ajoute leurs types secondaires.
+"""Range les fiches de l'ancienne base dans l'arbre ACTIVE et leur ajoute leurs types secondaires.
 
-Classement fait à la main (15/12/2026) d'après le statut juridique de chaque autorité.
-Les fiches dont le statut ne correspond à aucune catégorie (ministère, préfecture, HEC,
-Institut Pasteur) ont été rangées à la revue du 18/12/2026. Les personnalités sont rangées
-d'après leur genre (weball/classement.py : un genre = une catégorie, « Politique » → « Politique
-et gouvernance ») ; les « Personnalités atypiques » sont rangées une à une.
+Classement fait à la main (15/12/2026, revu le 19/12/2026) : chaque Autorité est rangée d'après son statut
+puis sa nature (Entreprise › Grande entreprise…). Les Personnalités, elles, sont rangées par
+tools/migrer_classement.py d'après leurs anciens badges, devenus les niveaux 4 et 5 de l'arbre.
 
 Idempotent : relancer après chaque import.
     python -m tools.classer_fiches [--url sqlite:///weball.db]
@@ -13,62 +11,56 @@ import argparse
 
 from sqlalchemy import delete, insert, select
 
-from weball.classement import categorie_du_genre
 from weball.db import DATABASE_URL, Base, Element, element_categorie, element_type, make_session_factory
 
 # (type principal, slug de la fiche) → [(type, catégorie ou None), ...]
+# (type principal, slug de la fiche) → [(type, catégorie la plus précise), ...] ; le premier est le type principal
 CLASSEMENT = {
-    ("autorite", "airbus"): [("autorite", "entreprise")],
-    ("autorite", "axa"): [("autorite", "entreprise")],
-    ("autorite", "lvmh"): [("autorite", "entreprise")],
-    ("autorite", "total-energies"): [("autorite", "entreprise")],
-    ("autorite", "paris-saint-germain"): [("autorite", "entreprise")],
-    ("autorite", "bnp-paribas"): [("autorite", "entreprise"), ("banque", None)],
-    ("autorite", "banque-de-france"): [("autorite", "etablissement-public"), ("banque", None)],
-    ("autorite", "le-monde"): [("autorite", "entreprise"), ("publication", "journal-d-information")],
-    ("autorite", "france-televisions"): [("autorite", "entreprise"), ("media", "video")],
-    ("autorite", "radio-france"): [("autorite", "entreprise"), ("media", "audio")],
-    ("autorite", "mairie-de-paris"): [("autorite", "collectivite")],
-    ("autorite", "croix-rouge-francaise"): [("autorite", "association")],
-    ("autorite", "restos-du-coeur"): [("autorite", "association")],
-    ("autorite", "wwf-france"): [("autorite", "association")],
-    ("autorite", "federation-francaise-de-football"): [("autorite", "association")],
-    ("autorite", "unesco"): [("autorite", "organisation-internationale")],
-    ("autorite", "ocde"): [("autorite", "organisation-internationale")],
-    ("autorite", "universite-paris-saclay"): [("autorite", "etablissement-public")],
-    ("autorite", "ecole-polytechnique"): [("autorite", "etablissement-public")],
-    ("autorite", "ap-hp-assistance-publique-hopitaux-de-paris"): [("autorite", "etablissement-public")],
-    ("autorite", "cnrs"): [("autorite", "etablissement-public")],
-    ("autorite", "cea"): [("autorite", "etablissement-public")],
-    ("autorite", "musee-du-louvre"): [("autorite", "etablissement-public"), ("office", "culture-loisirs")],
-    ("autorite", "opera-national-de-paris"): [("autorite", "etablissement-public"), ("office", "culture-loisirs")],
-    ("autorite", "comedie-francaise"): [("autorite", "etablissement-public"), ("office", "culture-loisirs")],
-    # Rangées après la revue du 18/12/2026 (statut juridique)
-    ("autorite", "ministere-de-l-interieur"): [("autorite", "etablissement-public")],
-    ("autorite", "prefecture-de-police-de-paris"): [("autorite", "etablissement-public")],
-    ("autorite", "hec-paris"): [("autorite", "etablissement-public")],
-    ("autorite", "institut-pasteur"): [("autorite", "association")],
-    ("autorite", "adobe"): [("autorite", "entreprise")],
+    ("autorite", "airbus"): [('autorite', 'grande-entreprise')],
+    ("autorite", "axa"): [('autorite', 'grande-entreprise')],
+    ("autorite", "lvmh"): [('autorite', 'grande-entreprise')],
+    ("autorite", "total-energies"): [('autorite', 'grande-entreprise')],
+    ("autorite", "adobe"): [('autorite', 'grande-entreprise')],
+    ("autorite", "paris-saint-germain"): [('autorite', 'club-sportif-professionnel')],
+    ("autorite", "bnp-paribas"): [('autorite', 'grande-entreprise'), ('banque', 'banque-institutionnelle')],
+    ("autorite", "banque-de-france"): [('autorite', 'banque-publique'), ('banque', 'banque-institutionnelle')],
+    ("autorite", "le-monde"): [('autorite', 'grande-entreprise'), ('publication', 'journal-d-information')],
+    ("autorite", "france-televisions"): [('autorite', 'entreprise-publique')],
+    ("autorite", "radio-france"): [('autorite', 'entreprise-publique')],
+    ("autorite", "mairie-de-paris"): [('autorite', 'commune')],
+    ("autorite", "croix-rouge-francaise"): [('autorite', 'association-caritative')],
+    ("autorite", "restos-du-coeur"): [('autorite', 'association-caritative')],
+    ("autorite", "wwf-france"): [('autorite', 'ong')],
+    ("autorite", "federation-francaise-de-football"): [('autorite', 'federation-sportive')],
+    ("autorite", "institut-pasteur"): [('autorite', 'fondation')],
+    ("autorite", "unesco"): [('autorite', 'organisation-intergouvernementale')],
+    ("autorite", "ocde"): [('autorite', 'organisation-intergouvernementale')],
+    ("autorite", "universite-paris-saclay"): [('autorite', 'etablissement-enseignement'), ('ecole', 'universite')],
+    ("autorite", "ecole-polytechnique"): [('autorite', 'etablissement-enseignement'), ('ecole', 'grande-ecole')],
+    ("autorite", "hec-paris"): [('autorite', 'etablissement-enseignement'), ('ecole', 'grande-ecole')],
+    ("autorite", "ap-hp-assistance-publique-hopitaux-de-paris"): [('autorite', 'etablissement-sante')],
+    ("autorite", "cnrs"): [('autorite', 'organisme-recherche')],
+    ("autorite", "cea"): [('autorite', 'organisme-recherche')],
+    ("autorite", "musee-du-louvre"): [('autorite', 'institution-culturelle'), ('office', 'culture-loisirs')],
+    ("autorite", "opera-national-de-paris"): [('autorite', 'institution-culturelle'), ('office', 'culture-loisirs')],
+    ("autorite", "comedie-francaise"): [('autorite', 'institution-culturelle'), ('office', 'culture-loisirs')],
+    ("autorite", "ministere-de-l-interieur"): [('autorite', 'ministere-administration')],
+    ("autorite", "prefecture-de-police-de-paris"): [('autorite', 'ministere-administration')],
+    # Un item par Classe, ajoutés le 19/12/2026 pour repérer les trous de l'arbre
+    ("plateforme", "fiverr"): [("plateforme", "services-independants"), ("autorite", "grande-entreprise")],
+    ("adhesion", "netflix"): [("adhesion", "abonnement"), ("plateforme", "streaming"), ("autorite", "grande-entreprise")],
+    ("entite", "lion"): [("entite", "terrestre")],
+    ("discipline", "judo"): [("discipline", "sport-de-combat")],
+    ("concours", "prix-nobel"): [("concours", "prix-distinction")],
+    ("publication", "le-petit-prince"): [("publication", "livre")],
+    ("ecole", "sorbonne-universite"): [("ecole", "universite"), ("autorite", "etablissement-enseignement")],
+    ("localite", "paris"): [("localite", "territoire-terrestre")],
+    ("instrument", "linux"): [("instrument", "logiciel")],
 }
-
-PERSONNALITES = {  # « Personnalité atypique » : trop large pour décider de la catégorie, rangées une à une
-    "felix-baumgartner": "sportif-aventurier", "theodore-kaczynski": "ecrivain-penseur",
-}
-
-
-def _classement_personnalites(db) -> dict:
-    from weball.db import Terme
-    classement = {}
-    for el in db.scalars(select(Element).where(Element.type_slug == "personnalite")):
-        cats = {PERSONNALITES[el.slug]} if el.slug in PERSONNALITES else \
-               {c for t in el.termes if t.kind == "genre" and (c := categorie_du_genre("personnalite", t.slug))}
-        if cats:
-            classement[("personnalite", el.slug)] = [("personnalite", c) for c in sorted(cats)]
-    return classement
 
 
 def classer(db, classement=None) -> int:
-    classement = classement or {**CLASSEMENT, **_classement_personnalites(db)}
+    classement = classement or CLASSEMENT
     n = 0
     for (type_slug, slug), places in classement.items():
         el = db.scalar(select(Element).where(Element.type_slug == type_slug, Element.slug == slug))

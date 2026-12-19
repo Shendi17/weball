@@ -23,9 +23,8 @@ from sqlalchemy.orm import Session, selectinload
 from . import arbre, ines, membres
 from .arbre import Categorie
 from .catalogue import OUTILS
-from .classement import categorie_du_genre
 from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
-from .db import Base, Element, Proposition, Terme, element_categorie, element_terme, element_type, make_session_factory
+from .db import Base, Element, Proposition, element_categorie, element_type, make_session_factory
 
 ICI = Path(__file__).parent
 # Noms, descriptions et couleurs lus dans l'arborescence INES au démarrage (catalogue local sinon).
@@ -352,36 +351,70 @@ def _euros(n, annee) -> str | None:
     return f"{n:,.0f} €".replace(",", " ") + (f" ({annee})" if annee else "")
 
 
-def vocabulaire_termes(db: Session, type_slug: str) -> list[dict]:
-    """Genres du type et leurs spécialités : la liste où INES choisit les badges d'une fiche."""
-    genres = db.scalars(select(Terme).where(Terme.type_slug == type_slug, Terme.kind == "genre").order_by(Terme.ordre)).all()
-    return [{"slug": g.slug, "nom": g.nom, "specialites": [{"slug": c.slug, "nom": c.nom} for c in g.enfants]}
-            for g in genres]
+def chemins_du_type(type_slug: str) -> list[dict]:
+    """Toutes les catégories du type, chacune avec son chemin (« Politique et gouvernance › Politique › Président ») :
+    la liste où INES choisit la place la plus précise d'une fiche."""
+    def parcourir(cats, avant=()):
+        for c in cats:
+            noms = (*avant, c.nom)
+            yield {"slug": c.slug, "nom": " › ".join(noms)}
+            yield from parcourir(c.enfants, noms)
+    return list(parcourir(ARBRE.get(type_slug, ())))
 
 
 def charge_enrichissement(db: Session, el: Element) -> dict:
     """Ce que Weball envoie à INES pour enrichir une fiche (bouton « Enrichir la fiche », tools/)."""
+    c = categorie_principale(el)
     return {"titre": el.titre, "type_slug": el.type_slug, "description": el.description, "weball_id": el.id,
-            "wikidata_id": (el.donnees or {}).get("wikidata_id"),
-            "categorie": next((c for t, c in db.execute(
-                select(element_categorie.c.type_slug, element_categorie.c.categorie_slug)
-                .where(element_categorie.c.element_id == el.id)) if t == el.type_slug), None),
-            "categories": [{"slug": c, "nom": n.strip()} for c, n in next(
-                (cs for g, ts in _choix_types() for t, cs in ts if t.slug == el.type_slug), [])],
-            "termes": [{"kind": t.kind, "slug": t.slug} for t in el.termes],
-            "termes_possibles": vocabulaire_termes(db, el.type_slug)}
+            "wikidata_id": (el.donnees or {}).get("wikidata_id"), "categorie": c.slug if c else None,
+            "categories": chemins_du_type(el.type_slug)}
 
 
-def poser_termes(db: Session, el: Element, choix, remplacer: bool) -> None:
-    """Badges choisis par INES ([{kind, slug}]) : posés si la fiche n'en a pas encore (ou si elle suit INES)."""
-    if not isinstance(choix, list) or (el.termes and not remplacer):
+# Anciens badges (genre › spécialité) → catégories de l'arbre : niveaux 4 et 5 depuis le 19/12/2026
+GENRES_RENOMMES = {"artiste": "arts-visuels", "createur-contenu": "createur-reseaux"}
+
+
+def slug_arbre_du_terme(kind: str, slug: str) -> str:
+    slug = (slug or "").replace("_", "-")
+    return GENRES_RENOMMES.get(slug, slug) if kind == "genre" else slug
+
+
+def categorie_des_termes(choix, cats) -> str | None:
+    """Badges choisis par INES ([{kind, slug}], ancienne forme) → la catégorie la plus précise de l'arbre."""
+    if not isinstance(choix, list):
+        return None
+    for kind in ("categorie", "genre"):
+        for c in choix:
+            if isinstance(c, dict) and c.get("kind") == kind and slug_arbre_du_terme(kind, c.get("slug")) in cats:
+                return slug_arbre_du_terme(kind, c.get("slug"))
+    return None
+
+
+def ranger(db: Session, el: Element, type_slug: str, categorie: str) -> None:
+    """Range la fiche dans `categorie` : une seule place par type, la plus précise. Une catégorie parente
+    est remplacée par sa sous-catégorie ; une fiche déjà rangée plus précisément dessous ne bouge pas."""
+    arbre_type = ARBRE.get(type_slug, ())
+    actuelles = [c for (c,) in db.execute(select(element_categorie.c.categorie_slug).where(
+        element_categorie.c.element_id == el.id, element_categorie.c.type_slug == type_slug))]
+    if any(categorie in [x.slug for x in (arbre.chemin(arbre_type, c) or [])] for c in actuelles):
         return
-    voulus = [db.scalar(select(Terme).where(Terme.type_slug == el.type_slug, Terme.kind == c.get("kind"),
-                                            Terme.slug == c.get("slug")))
-              for c in choix if isinstance(c, dict) and c.get("kind") in ("genre", "categorie")]
-    voulus = [t for t in voulus if t]
-    if voulus:
-        el.termes = list(dict.fromkeys(voulus))
+    db.execute(delete(element_categorie).where(element_categorie.c.element_id == el.id,
+                                               element_categorie.c.type_slug == type_slug))
+    db.execute(insert(element_categorie).values(element_id=el.id, type_slug=type_slug, categorie_slug=categorie))
+
+
+def categorie_principale(el: Element):
+    """Catégorie la plus précise de la fiche dans son type principal (nœud de l'arbre), ou None."""
+    meilleure = None
+    for lien in el.classements:
+        if lien.type_slug == el.type_slug:
+            ch = arbre.chemin(ARBRE.get(el.type_slug, ()), lien.categorie_slug)
+            if ch and (meilleure is None or len(ch) > len(meilleure)):
+                meilleure = ch
+    return meilleure[-1] if meilleure else None
+
+
+templates.env.globals["categorie_principale"] = categorie_principale
 
 
 @app.post("/fiche/{element_id}/galerie")
@@ -489,19 +522,10 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
         retirees = set(donnees.get("photos_retirees") or [])
         donnees["galerie_photos"] = [u for u in donnees["galerie_photos"] if u not in retirees] or None
     el.donnees = donnees
-    poser_termes(db, el, f.get("termes_choisis"), remplacer=False)
-    # Le genre impose la catégorie ACTIVE (weball/classement.py) : badges et catégorie ne se contredisent pas
-    imposee = categorie_du_genre(type_slug, next((t.slug for t in el.termes if t.kind == "genre"), None), cats)
-    if imposee:
-        db.execute(delete(element_categorie).where(element_categorie.c.element_id == el.id,
-                                                   element_categorie.c.type_slug == type_slug,
-                                                   element_categorie.c.categorie_slug != imposee))
-        categorie = imposee
+    categorie = categorie or categorie_des_termes(f.get("termes_choisis"), cats)
     db.flush()
-    if categorie and not db.execute(select(element_categorie).where(
-            element_categorie.c.element_id == el.id, element_categorie.c.type_slug == el.type_slug,
-            element_categorie.c.categorie_slug == categorie)).first():
-        db.execute(insert(element_categorie).values(element_id=el.id, type_slug=el.type_slug, categorie_slug=categorie))
+    if categorie:
+        ranger(db, el, el.type_slug, categorie)
     db.commit()
     return {"cree": cree, "id": el.id, "url": SITE_URL + url_fiche(el)}
 
@@ -744,24 +768,12 @@ def liste_categorie(request: Request, groupe_slug: str, type_slug: str, rubrique
     return _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, rubrique=rubrique)
 
 
-def sections_affiner(categories, genres, par_terme, chemin=None) -> list[dict]:
-    """Barre « Affiner » rangée comme le classement : chaque catégorie ACTIVE, puis ses genres (badges).
-    Sur la page d'une catégorie, seuls ses genres restent. Les genres sans catégorie imposée vont dans « Autres »
-    (pour les types dont les genres ne dépendent pas de la catégorie, comme les Autorités : une seule liste)."""
-    noms = {c.slug: c for c in categories}
-    par_cat, autres = {}, []
-    for g in genres:
-        if not par_terme.get(g.id):
-            continue
-        cat = categorie_du_genre(g.type_slug, g.slug, set(noms))
-        (par_cat.setdefault(cat, []) if cat else autres).append(g)
-    if chemin:
-        racine = chemin[0].slug
-        return [{"categorie": None, "genres": par_cat.get(racine) or ([] if par_cat else autres)}]
-    sections = [{"categorie": c, "genres": par_cat[c.slug]} for c in categories if c.slug in par_cat]
-    if autres:
-        sections.append({"categorie": Categorie("", "Autres", 3) if sections else None, "genres": autres})
-    return sections
+def sections_affiner(categories, chemin, par_categorie) -> list[dict]:
+    """Barre « Affiner » : le niveau suivant de l'arbre (catégories du type, ou sous-catégories de la catégorie
+    ouverte), chacun avec ses propres sous-catégories. Seules les branches qui ont des fiches apparaissent."""
+    noeuds = chemin[-1].enfants if chemin else categories
+    return [{"categorie": c, "enfants": [e for e in c.enfants if par_categorie.get(e.slug)]}
+            for c in noeuds if par_categorie.get(c.slug)]
 
 
 def _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, rubrique=""):
@@ -775,21 +787,17 @@ def _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, 
         chemin = arbre.chemin(categories, rubrique)
         if not chemin:
             raise HTTPException(404)
-    genres = db.scalars(select(Terme).where(Terme.type_slug == type_slug, Terme.kind == "genre")
-                        .options(selectinload(Terme.enfants)).order_by(Terme.ordre, Terme.nom)).all()
+    if genre or categorie:  # anciens filtres par badge : la catégorie de l'arbre qui les remplace
+        cible = slug_arbre_du_terme("categorie" if categorie else "genre", categorie or genre)
+        if not arbre.chemin(categories, cible):
+            raise HTTPException(404)
+        return RedirectResponse(f"/{groupe.slug}/{type_el.slug}/categorie/{cible}", status_code=301)
     requete = select(Element).where(dans_type(type_slug))
     if chemin:
         requete = requete.where(Element.id.in_(
             select(element_categorie.c.element_id).where(element_categorie.c.type_slug == type_slug,
                                                          element_categorie.c.categorie_slug.in_(arbre.descendants(chemin[-1])))))
     actif = None
-    if categorie or genre:
-        actif = db.scalar(select(Terme).where(Terme.type_slug == type_slug,
-                                              Terme.kind == ("categorie" if categorie else "genre"),
-                                              Terme.slug == (categorie or genre)))
-        if not actif:
-            raise HTTPException(404)
-        requete = requete.where(Element.termes.any(Terme.id == actif.id))
     q = q.strip()[:100]
     if q:
         motif = f"%{q}%"
@@ -798,19 +806,16 @@ def _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, 
     total = db.scalar(select(func.count()).select_from(requete.subquery()))
     page = max(1, page)
     tri = tri if tri in TRIS else "nom"
-    elements = db.scalars(requete.options(selectinload(Element.termes)).order_by(*TRIS[tri])
+    elements = db.scalars(requete.order_by(*TRIS[tri])
                           .offset((page - 1) * PAR_PAGE).limit(PAR_PAGE)).all()
-    # Nombre de fiches par genre et catégorie, comme les compteurs de l'ancienne liste PHP.
-    par_terme = dict(db.execute(select(element_terme.c.terme_id, func.count())
-                                .join(Terme, Terme.id == element_terme.c.terme_id)
-                                .where(Terme.type_slug == type_slug).group_by(element_terme.c.terme_id)).all())
+    par_categorie = comptes_categories(db, type_slug)
     return templates.TemplateResponse(request, "liste.html", {
-        "groupe": groupe, "type": type_el, "genres": genres, "actif": actif, "elements": elements,
+        "groupe": groupe, "type": type_el, "actif": actif, "elements": elements,
         "total": total, "page": page, "pages": max(1, -(-total // PAR_PAGE)), "tri": tri, "q": q,
-        "par_terme": par_terme, "total_type": _comptes(db).get(type_slug, 0),
+        "total_type": _comptes(db).get(type_slug, 0),
         "jsonld": jsonld_liste(request, groupe, type_el, actif, elements, total, chemin),
-        "categories": categories, "chemin": chemin, "par_categorie": comptes_categories(db, type_slug),
-        "sections": sections_affiner(categories, genres, par_terme, chemin),
+        "categories": categories, "chemin": chemin, "par_categorie": par_categorie,
+        "sections": sections_affiner(categories, chemin, par_categorie),
     })
 
 
@@ -841,8 +846,7 @@ def fiche(request: Request, groupe_slug: str, type_slug: str, slug: str, db: Ses
     found = groupe_et_type(groupe_slug, type_slug)
     if not found:
         raise HTTPException(404)
-    el = db.scalar(select(Element).where(Element.type_slug == type_slug, Element.slug == slug)
-                   .options(selectinload(Element.termes)))
+    el = db.scalar(select(Element).where(Element.type_slug == type_slug, Element.slug == slug))
     if not el:
         # Fiche rangée aussi dans ce type : une seule URL, celle de son type principal.
         el = db.scalar(select(Element).where(Element.slug == slug, dans_type(type_slug)))
@@ -921,8 +925,8 @@ def _coupe(texte: str, n: int) -> str:
 def seo_fiche(el: Element, type_el) -> dict:
     """Titre (≈ 60 caractères) et description (≈ 155) écrits pour les résultats de recherche."""
     d = el.donnees or {}
-    qualite = el.sous_titre or next((t.nom for t in el.termes if t.kind == "categorie"), None) \
-        or next((t.nom for t in el.termes), None)
+    principale = categorie_principale(el)
+    qualite = el.sous_titre or (principale.nom if principale else None)
     suffixe = {"personnalite": "biographie, dates, œuvres", "autorite": "coordonnées, dirigeants, chiffres clés"
                }.get(el.type_slug, type_el.nom.lower())
     titre = f"{el.titre} ({qualite}) : {suffixe}" if qualite else f"{el.titre} : {suffixe}"
@@ -946,13 +950,16 @@ def seo_fiche(el: Element, type_el) -> dict:
 
 
 def voisins(db: Session, el: Element, n: int = 6) -> tuple:
-    """Fiches de la même catégorie (à défaut du même genre) : le « Voir toutes les … » du PHP, en mieux."""
-    for kind in ("categorie", "genre"):
-        for t in (t for t in el.termes if t.kind == kind):
-            proches = db.scalars(select(Element).where(Element.id != el.id, Element.termes.any(Terme.id == t.id))
-                                 .order_by(Element.titre).limit(n)).all()
-            if proches:
-                return t, proches
+    """Fiches de la même catégorie, la plus précise d'abord, puis en remontant l'arbre."""
+    principale = categorie_principale(el)
+    chemin = arbre.chemin(ARBRE.get(el.type_slug, ()), principale.slug) if principale else []
+    for c in reversed(chemin or []):
+        proches = db.scalars(select(Element).where(Element.id != el.id, Element.id.in_(
+            select(element_categorie.c.element_id).where(element_categorie.c.type_slug == el.type_slug,
+                                                         element_categorie.c.categorie_slug.in_(arbre.descendants(c)))))
+                             .order_by(Element.titre).limit(n)).all()
+        if proches:
+            return c, proches
     return None, []
 
 
