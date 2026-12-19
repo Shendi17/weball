@@ -21,17 +21,21 @@
     {% for c in rubriques %}<a href="{{ base }}/categorie/{{ c.slug }}" class="{{ 'vide' if not par_categorie.get(c.slug) }}">{{ c.nom }} <small>{{ par_categorie.get(c.slug, 0) }}</small></a>{% endfor %}
   </nav>
   {% endif %}
-  <div class="liste {{ 'sans-filtres' if not genres }}">
-    {% if genres %}
+  {% set sections = sections|selectattr('genres')|list %}
+  <div class="liste {{ 'sans-filtres' if not sections }}">
+    {% if sections %}
     <aside class="filtres" aria-label="Affiner">
-      <p class="filtres-titre">Affiner</p>
-      <a class="filtre-tout" href="/{{ groupe.slug }}/{{ type.slug }}" {% if not actif %}aria-current="page"{% endif %}>Tout voir <small>{{ total_type }}</small></a>
-      {% for g in genres if par_terme.get(g.id) %}
+      <p class="filtres-titre">Affiner{% if chemin %} <small>dans {{ chemin[-1].nom }}</small>{% endif %}</p>
+      <a class="filtre-tout" href="{{ base ~ ('/categorie/' ~ chemin[-1].slug if chemin else '') }}" {% if not actif %}aria-current="page"{% endif %}>Tout voir <small>{{ par_categorie.get(chemin[-1].slug, 0) if chemin else total_type }}</small></a>
+      {% for s in sections %}
+      {% if s.categorie %}<p class="filtres-section">{% if s.categorie.slug %}<a href="{{ base }}/categorie/{{ s.categorie.slug }}">{{ s.categorie.nom }}</a> <small>{{ par_categorie.get(s.categorie.slug, 0) }}</small>{% else %}{{ s.categorie.nom }}{% endif %}</p>{% endif %}
+      {% for g in s.genres %}
       {% set enfants = g.enfants|selectattr('id', 'in', par_terme)|list %}
       <details {% if actif and (actif.id == g.id or actif.parent_id == g.id) %}open{% endif %}>
         <summary><a href="?genre={{ g.slug }}" {% if actif and actif.id == g.id %}aria-current="page"{% endif %}>{{ g.nom }}</a> <small>{{ par_terme[g.id] }}</small></summary>
         {% if enfants %}<ul>{% for c in enfants %}<li><a href="?categorie={{ c.slug }}" {% if actif and actif.id == c.id %}aria-current="page"{% endif %}>{{ c.nom }}</a> <small>{{ par_terme[c.id] }}</small></li>{% endfor %}</ul>{% endif %}
       </details>
+      {% endfor %}
       {% endfor %}
     </aside>
     {% endif %}

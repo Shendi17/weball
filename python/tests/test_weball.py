@@ -404,7 +404,7 @@ def test_import_veille_web(monkeypatch):
          "references": [{"nom": "Crunchbase", "url": "https://www.crunchbase.com/person/bernard-arnault"}]}
     assert client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"}).status_code == 200
     page = client.get("/classeur/personnalite/bernard-arnault").text
-    for attendu in ("Actualités", "Visite à LVMH", 'src="https://i.ytimg.com/vi/abc/hqdefault.jpg"', "Sur le web",
+    for attendu in ("Actualités", "Visite à LVMH", 'src="https://i.ytimg.com/vi/abc/hqdefault.jpg"', "Ailleurs sur le web",
                     "Crunchbase", "143 milliards $ (2022)", "Fortune"):
         assert attendu in page, attendu
 
@@ -546,3 +546,23 @@ def test_classer_fiches_suit_le_genre():
         db.execute(element_categorie.insert().values(element_id=el.id, type_slug="personnalite", categorie_slug="ecrivain-penseur"))
         assert classer(db, _classement_personnalites(db)) >= 1
         assert db.scalars(select(element_categorie.c.categorie_slug).where(element_categorie.c.element_id == el.id)).all() == ["politique-gouvernance"]
+
+
+def test_affiner_range_les_genres_sous_leur_categorie():
+    from sqlalchemy import select
+    from weball.db import Terme, element_categorie
+    client, Session = _client()
+    with Session() as db:
+        g = Terme(type_slug="personnalite", kind="genre", slug="politique", nom="Politique")
+        db.add(Element(type_slug="personnalite", slug="barack-obama", titre="Barack Obama", termes=[g]))
+        db.commit()
+        eid = db.scalar(select(Element.id).where(Element.slug == "barack-obama"))
+        db.execute(element_categorie.insert().values(element_id=eid, type_slug="personnalite",
+                                                     categorie_slug="politique-gouvernance"))
+        db.commit()
+    page = client.get("/classeur/personnalite").text
+    aside = page[page.index('class="filtres"'):page.index("</aside>")]
+    assert 'class="filtres-section"><a href="/classeur/personnalite/categorie/politique-gouvernance">Politique et gouvernance' in aside
+    assert aside.index("Politique et gouvernance") < aside.index('?genre=politique')
+    page = client.get("/classeur/personnalite/categorie/politique-gouvernance?genre=politique")
+    assert page.status_code == 200 and "Barack Obama" in page.text and "dans Politique et gouvernance" in page.text

@@ -21,6 +21,7 @@ from sqlalchemy import String, delete, func, insert, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from . import arbre, ines, membres
+from .arbre import Categorie
 from .catalogue import OUTILS
 from .classement import categorie_du_genre
 from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
@@ -738,9 +739,29 @@ def liste(request: Request, groupe_slug: str, type_slug: str, genre: str = "", c
 
 
 @app.get("/{groupe_slug}/{type_slug}/categorie/{rubrique}")
-def liste_categorie(request: Request, groupe_slug: str, type_slug: str, rubrique: str,
-                    page: int = 1, tri: str = "nom", q: str = "", db: Session = Depends(get_db)):
-    return _liste(request, groupe_slug, type_slug, "", "", page, tri, q, db, rubrique=rubrique)
+def liste_categorie(request: Request, groupe_slug: str, type_slug: str, rubrique: str, genre: str = "",
+                    categorie: str = "", page: int = 1, tri: str = "nom", q: str = "", db: Session = Depends(get_db)):
+    return _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, rubrique=rubrique)
+
+
+def sections_affiner(categories, genres, par_terme, chemin=None) -> list[dict]:
+    """Barre « Affiner » rangée comme le classement : chaque catégorie ACTIVE, puis ses genres (badges).
+    Sur la page d'une catégorie, seuls ses genres restent. Les genres sans catégorie imposée vont dans « Autres »
+    (pour les types dont les genres ne dépendent pas de la catégorie, comme les Autorités : une seule liste)."""
+    noms = {c.slug: c for c in categories}
+    par_cat, autres = {}, []
+    for g in genres:
+        if not par_terme.get(g.id):
+            continue
+        cat = categorie_du_genre(g.type_slug, g.slug, set(noms))
+        (par_cat.setdefault(cat, []) if cat else autres).append(g)
+    if chemin:
+        racine = chemin[0].slug
+        return [{"categorie": None, "genres": par_cat.get(racine) or ([] if par_cat else autres)}]
+    sections = [{"categorie": c, "genres": par_cat[c.slug]} for c in categories if c.slug in par_cat]
+    if autres:
+        sections.append({"categorie": Categorie("", "Autres", 3) if sections else None, "genres": autres})
+    return sections
 
 
 def _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, rubrique=""):
@@ -789,6 +810,7 @@ def _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, 
         "par_terme": par_terme, "total_type": _comptes(db).get(type_slug, 0),
         "jsonld": jsonld_liste(request, groupe, type_el, actif, elements, total, chemin),
         "categories": categories, "chemin": chemin, "par_categorie": comptes_categories(db, type_slug),
+        "sections": sections_affiner(categories, genres, par_terme, chemin),
     })
 
 

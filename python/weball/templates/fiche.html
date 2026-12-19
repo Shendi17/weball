@@ -147,13 +147,8 @@ function sansImage(img) {
         </section>
         {% endif %}
         <section class="encadre">
-          <h2>Classement</h2>
+          <h2>À propos de la fiche</h2>
           <dl>
-            {% for g, t, chemins in rangements %}
-            <dt>{{ 'Rangée dans' if loop.first else 'Aussi dans' }}</dt>
-            <dd><a href="/{{ g.slug }}">{{ g.nom }}</a> › <a href="/{{ g.slug }}/{{ t.slug }}">{{ t.nom }}</a>{% for ch in chemins %}<br>{% for c in ch %} › <a href="/{{ g.slug }}/{{ t.slug }}/categorie/{{ c.slug }}">{{ c.nom }}</a>{% endfor %}{% endfor %}</dd>
-            {% endfor %}
-            {% for t in el.termes %}<dt>{{ 'Genre' if t.kind == 'genre' else 'Catégorie' }}</dt><dd><a href="/{{ groupe.slug }}/{{ type.slug }}?{{ 'genre' if t.kind == 'genre' else 'categorie' }}={{ t.slug }}">{{ t.nom }}</a></dd>{% endfor %}
             <dt>Fiche ajoutée le</dt><dd><time datetime="{{ el.cree_le.date().isoformat() }}">{{ el.cree_le.date().isoformat()|date_fr }}</time></dd>
           </dl>
           <p><a href="/proposer?fiche={{ el.id }}" rel="nofollow">Proposer une correction</a></p>

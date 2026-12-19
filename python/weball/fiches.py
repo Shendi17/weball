@@ -58,7 +58,7 @@ LIBELLES = {
     "engagement_rse": "Engagement RSE", "chiffres_cles": "Chiffres clés", "comite_direction": "Comité de direction",
     "fortune": "Fortune", "resultat_net": "Résultat net", "capitalisation": "Capitalisation boursière",
     "actif_total": "Actif total", "population": "Population", "nom_officiel": "Nom officiel", "surnom": "Surnom",
-    "actualites": "Actualités", "liens_web": "Sur le web", "chaine_youtube": "Chaîne YouTube",
+    "actualites": "Actualités", "liens_web": "Ailleurs sur le web", "chaine_youtube": "Chaîne YouTube",
     "registre_officiel": "Registre officiel (France)", "citations_scientifiques": "Citations scientifiques",
     "siren": "SIREN", "denomination": "Dénomination", "commune": "Commune du siège", "fiche": "Fiche officielle",
     "resultat_net": "Résultat net", "langue": "Langue", "revue": "Revue", "duree": "Durée",
@@ -294,7 +294,7 @@ PLAN_MEDIAS = (
     ("actualites", "actualites", "Actualités", "chronologie"),
     ("videos", "videos", "Vidéos", "videos"),
     ("site_officiel_pages", "site-officiel", "Sur le site officiel", "liens"),
-    ("liens_web", "sur-le-web", "Sur le web", "liens"),
+    ("liens_web", "sur-le-web", "Ailleurs sur le web", "liens"),
     ("biographie_sources", "sources-presentation", "Sources de la présentation détaillée", "liens"),
 )
 
