@@ -404,7 +404,7 @@ def test_import_veille_web(monkeypatch):
          "references": [{"nom": "Crunchbase", "url": "https://www.crunchbase.com/person/bernard-arnault"}]}
     assert client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton-test"}).status_code == 200
     page = client.get("/classeur/personnalite/bernard-arnault").text
-    for attendu in ("Actualités", "Visite à LVMH", 'src="https://i.ytimg.com/vi/abc/hqdefault.jpg"', "Sur le web",
+    for attendu in ("Actualités", "Visite à LVMH", 'src="https://i.ytimg.com/vi/abc/hqdefault.jpg"', "Ailleurs sur le web",
                     "Crunchbase", "143 milliards $ (2022)", "Fortune"):
         assert attendu in page, attendu
 
