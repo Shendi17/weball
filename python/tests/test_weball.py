@@ -573,3 +573,10 @@ def test_faits_lisibles():
     vue = vue_fiche("discipline", {"sport": "judo", "pays_origine": "Japon", "population": "2089752"}, None, "Judo")
     bref = dict(next(e for e in vue.encadres if e.titre == "En bref").lignes)
     assert "Sport" not in bref and bref["Pays d'origine"] == "Japon" and bref["Population"] == "2\u202f089\u202f752"
+
+
+def test_titre_de_fiche():
+    assert main.titre_de_fiche("médecin", "carriere") == "Médecin"
+    assert main.titre_de_fiche("avocat ou avocate", "carriere") == "Avocat"
+    assert main.titre_de_fiche("homme ou femme politique", "personnalite") == "Homme ou femme politique"
+    assert main.titre_de_fiche("iPhone", "marche") == "iPhone"
