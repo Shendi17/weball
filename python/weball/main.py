@@ -279,6 +279,15 @@ FAITS_PAR_TYPE = ("date_publication", "auteur", "genre", "langue_originale", "no
                   "inventeur", "decerne_par", "sport", "debut", "fin", "lieu", "serie", "taille")
 
 
+def titre_de_fiche(titre: str | None, type_slug: str | None) -> str:
+    """Libellé Wikidata → titre de fiche : majuscule initiale (« médecin » → « Médecin ») et, pour un métier,
+    la forme courte (« avocat ou avocate » → « Avocat »)."""
+    t = " ".join((titre or "").split())
+    if type_slug == "carriere" and " ou " in t:
+        t = t.split(" ou ")[0]
+    return t[:1].upper() + t[1:] if not t[1:2].isupper() else t  # « iPhone », « eBay » gardent leur forme
+
+
 def _champs_ines(type_slug: str, f: dict) -> dict:
     """Données normalisées d'INES (app/services/entites.py) → champs `donnees` de la fiche Weball."""
     faits = f.get("faits") or {}
@@ -481,7 +490,7 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
     if not API_TOKEN or not jeton or not hmac.compare_digest(jeton, API_TOKEN):
         raise HTTPException(401)
     f = await request.json()
-    type_slug, titre = f.get("type_slug"), (f.get("title") or "").strip()
+    type_slug, titre = f.get("type_slug"), titre_de_fiche(f.get("title"), f.get("type_slug"))
     if type_slug not in TYPES_PAR_SLUG or not titre:
         raise HTTPException(422, "Type Weball ou nom manquant")
     categorie = f.get("categorie") or None
@@ -537,7 +546,7 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
         ranger(db, el, el.type_slug, categorie)
     # Types secondaires proposés par INES (BNP Paribas : Autorité, et aussi Banque) : ajoutés, jamais retirés
     deja = set(db.scalars(select(element_type.c.type_slug).where(element_type.c.element_id == el.id)))
-    for t in (f.get("types") or [])[1:]:
+    for t in f.get("types") or []:
         if t in TYPES_PAR_SLUG and t != el.type_slug and t not in deja:
             db.execute(insert(element_type).values(element_id=el.id, type_slug=t))
             deja.add(t)
