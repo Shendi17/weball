@@ -564,3 +564,12 @@ def test_types_secondaires_et_faits_par_type(monkeypatch):
         assert db.scalars(select(element_type.c.type_slug).where(element_type.c.element_id == eid)).all() == ["media"]
     page = client.get("/registre/publication/le-petit-prince").text
     assert "En bref" in page and "Antoine de Saint-Exupéry" in page and "Publication" in page and "1943" in page
+
+
+def test_faits_lisibles():
+    from weball.fiches import date_fr, nombre_fr, vue_fiche
+    assert date_fr("-300") == "300 av. J.-C." and date_fr("1943-04-06") == "6 avril 1943"
+    assert nombre_fr("2089752") == "2\u202f089\u202f752" and nombre_fr("environ 3000") == "environ 3000"
+    vue = vue_fiche("discipline", {"sport": "judo", "pays_origine": "Japon", "population": "2089752"}, None, "Judo")
+    bref = dict(next(e for e in vue.encadres if e.titre == "En bref").lignes)
+    assert "Sport" not in bref and bref["Pays d'origine"] == "Japon" and bref["Population"] == "2\u202f089\u202f752"

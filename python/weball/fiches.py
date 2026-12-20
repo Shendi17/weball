@@ -151,7 +151,18 @@ def _date(v):
     return None
 
 
+NOMBRES = {"population", "effectifs", "nombre_pages"}  # entiers bruts de Wikidata : chiffres groupés
+
+
+def nombre_fr(v):
+    """2089752 → « 2 089 752 » (espace fine insécable), comme on l'écrit en français."""
+    t = str(v).strip()
+    return f"{int(t):,}".replace(",", "\u202f") if t.lstrip("-").isdigit() else v
+
+
 def date_fr(v):
+    if isinstance(v, str) and re.fullmatch(r"-0*\d{1,4}", v.strip()):  # année avant notre ère : « -300 »
+        return f"{int(v.strip()[1:])} av. J.-C."
     d = _date(v) if isinstance(v, str) else None
     if d:
         return f"{'1er' if d.day == 1 else d.day} {MOIS[d.month - 1]} {d.year}"
@@ -321,7 +332,7 @@ def _faits(d: dict, cles, pris: set) -> list:
     out = []
     for cle, libelle in cles:
         if not vide(d.get(cle)):
-            out.append((libelle, date_fr(d[cle]), None))
+            out.append((libelle, nombre_fr(d[cle]) if cle in NOMBRES else date_fr(d[cle]), None))
             pris.add(cle)
     return out
 
@@ -428,7 +439,7 @@ VUES = {"personnalite": vue_personnalite, "autorite": vue_autorite}
 CHAMPS_CACHES = {"resume", "statut", "_sous_titre", "wikidata_id", "relations"}
 
 
-def vue_fiche(type_slug: str, donnees: dict, sous_titre: str | None = None) -> VueFiche:
+def vue_fiche(type_slug: str, donnees: dict, sous_titre: str | None = None, titre: str | None = None) -> VueFiche:
     d = {**(donnees or {}), "_sous_titre": sous_titre}
     pris = set(CHAMPS_CACHES)
     vue = VUES.get(type_slug, vue_generique)(d, pris)
@@ -442,7 +453,9 @@ def vue_fiche(type_slug: str, donnees: dict, sous_titre: str | None = None) -> V
         if k in pris or vide(v):
             continue
         if isinstance(v, (str, int, float)):
-            en_bref.append((libelle(k), date_fr(v) if isinstance(v, str) else v))
+            if titre and str(v).strip().casefold() == titre.strip().casefold():
+                continue  # « Sport : judo » sur la fiche du judo n'apprend rien
+            en_bref.append((libelle(k), nombre_fr(v) if k in NOMBRES else date_fr(v) if isinstance(v, str) else v))
         else:
             vue.sections.append(Section(k, libelle(k), "auto", v))
     if en_bref:
