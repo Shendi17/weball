@@ -63,7 +63,7 @@ class Terme(Base):
 
 
 class Element(Base):
-    """Un élément de l'annuaire, quel que soit son type (personnalité, autorité, boutique...)."""
+    """Un élément de l'annuaire, quel que soit son type (personnalité, autorité, enseigne...)."""
     __tablename__ = "element"
     __table_args__ = (UniqueConstraint("type_slug", "slug"),)
 

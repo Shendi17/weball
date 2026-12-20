@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import arbre, ines, membres
 from .arbre import Categorie
-from .catalogue import OUTILS
+from .catalogue import OUTILS, TYPES_RENOMMES
 from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
 from .db import Base, Element, Proposition, element_categorie, element_type, make_session_factory
 
@@ -800,7 +800,19 @@ def sections_affiner(categories, chemin, par_categorie) -> list[dict]:
             for c in noeuds if par_categorie.get(c.slug)]
 
 
+def _type_renomme(request: Request, type_slug: str):
+    """Ancienne adresse d'un type renommé (/selection/boutique/…) → la nouvelle, en 301."""
+    nouveau = TYPES_RENOMMES.get(type_slug)
+    if not nouveau:
+        return None
+    morceaux = request.url.path.split("/")
+    morceaux[2] = nouveau
+    return RedirectResponse("/".join(morceaux) + (f"?{request.url.query}" if request.url.query else ""), status_code=301)
+
+
 def _liste(request, groupe_slug, type_slug, genre, categorie, page, tri, q, db, rubrique=""):
+    if (redirection := _type_renomme(request, type_slug)):
+        return redirection
     found = groupe_et_type(groupe_slug, type_slug)
     if not found:
         raise HTTPException(404)
@@ -867,6 +879,8 @@ TRIS = {"nom": (Element.titre,), "recent": (Element.cree_le.desc(), Element.id.d
 
 @app.get("/{groupe_slug}/{type_slug}/{slug}")
 def fiche(request: Request, groupe_slug: str, type_slug: str, slug: str, db: Session = Depends(get_db)):
+    if (redirection := _type_renomme(request, type_slug)):
+        return redirection
     found = groupe_et_type(groupe_slug, type_slug)
     if not found:
         raise HTTPException(404)
@@ -989,7 +1003,7 @@ def voisins(db: Session, el: Element, n: int = 6) -> tuple:
 
 SCHEMA_TYPES = {"personnalite": "Person", "localite": "Place", "ecole": "EducationalOrganization",
                 "autorite": "Organization", "entite": "Thing", "banque": "Organization", "marche": "Product",
-                "media": "Organization", "boutique": "Store", "publication": "CreativeWork",
+                "media": "Organization", "enseigne": "Store", "publication": "CreativeWork",
                 "formation": "Course", "plateforme": "WebSite", "reseau": "WebSite"}
 
 
