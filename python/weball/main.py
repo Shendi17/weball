@@ -870,7 +870,7 @@ def fiche(request: Request, groupe_slug: str, type_slug: str, slug: str, db: Ses
         raise HTTPException(404)
     groupe, type_el = found
     return templates.TemplateResponse(request, "fiche.html", {
-        "groupe": groupe, "type": type_el, "el": el, "vue": vue_fiche(type_slug, el.donnees, el.sous_titre),
+        "groupe": groupe, "type": type_el, "el": el, "vue": vue_fiche(type_slug, el.donnees, el.sous_titre, el.titre),
         "voisins": voisins(db, el), "jsonld": jsonld_fiche(el, groupe, type_el), "seo": seo_fiche(el, type_el),
         "rangements": rangements(db, el), "liens": liens_croises(db, el)})
 
