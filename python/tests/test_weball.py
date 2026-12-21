@@ -580,3 +580,12 @@ def test_titre_de_fiche():
     assert main.titre_de_fiche("avocat ou avocate", "carriere") == "Avocat"
     assert main.titre_de_fiche("homme ou femme politique", "personnalite") == "Homme ou femme politique"
     assert main.titre_de_fiche("iPhone", "marche") == "iPhone"
+
+
+def test_boutique_devient_enseigne():
+    client, _ = _client()
+    r = client.get("/selection/boutique/minecraft?x=1", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/selection/enseigne/minecraft?x=1"
+    r = client.get("/selection/boutique", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/selection/enseigne"
+    assert client.get("/selection/enseigne").status_code == 200

@@ -67,11 +67,11 @@ GROUPES: tuple[Groupe, ...] = (
                _t("formation", "Formation", "Formations", "Formations, cursus, stages, événements et certifications."),
            )),
     Groupe("selection", "Sélection", "produit", "#e8590c",
-           "Pour obtenir : séances, prestations, marchandises, produits numériques et pass.", (
+           "Pour obtenir : séances, prestations, marchandises, enseignes et pass.", (
                _t("annonce", "Annonce", "Annonces", "Séances : billetterie, location, consultation, sessions et expériences."),
                _t("catalogue", "Catalogue", "Catalogues", "Prestations : coaching, thérapie, installation, création, expertise."),
-               _t("marche", "Marché", "Marchés", "Marchandises des places de marché : alimentation, vêtements, équipement, électronique, mobilier."),
-               _t("boutique", "Boutique", "Boutiques", "Produits numériques : e-books, e-formations, audio, vidéo, logiciels et applications."),
+               _t("marche", "Marché", "Marchés", "Marchandises et produits numériques : alimentation, vêtements, équipement, électronique, mobilier, e-books, logiciels."),
+               _t("enseigne", "Enseigne", "Enseignes", "Enseignes et boutiques, physiques ou en ligne : grande distribution, mode, maison, culture, restauration."),
                _t("adhesion", "Adhésion", "Adhésions", "Pass : accès, abonnements, licences, adhésions et forfaits."),
            )),
 )
@@ -83,6 +83,8 @@ OUTILS: tuple[TypeElement, ...] = (
 )
 
 GROUPES_PAR_SLUG = {g.slug: g for g in GROUPES}
+# Types renommés : leurs anciennes adresses redirigent vers les nouvelles (Boutique → Enseigne le 20/12/2026)
+TYPES_RENOMMES = {"boutique": "enseigne"}
 TYPES_PAR_SLUG = {t.slug: (g, t) for g in GROUPES for t in g.types}
 
 

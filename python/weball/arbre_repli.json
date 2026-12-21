@@ -2872,6 +2872,7 @@
    {
     "slug": "entreprise",
     "nom": "Entreprise",
+    "description": "",
     "octave_id": "ft-profil-pers-mor-ent",
     "enfants": [
      {
@@ -2914,6 +2915,7 @@
    {
     "slug": "collectivite",
     "nom": "Collectivité",
+    "description": "",
     "octave_id": "ft-profil-pers-mor-col",
     "enfants": [
      {
@@ -2942,6 +2944,7 @@
    {
     "slug": "association",
     "nom": "Association",
+    "description": "",
     "octave_id": "ft-profil-pers-mor-ass",
     "enfants": [
      {
@@ -2984,6 +2987,7 @@
    {
     "slug": "etablissement-public",
     "nom": "Établissement public",
+    "description": "",
     "octave_id": "ft-profil-pers-mor-epu",
     "enfants": [
      {
@@ -3033,6 +3037,7 @@
    {
     "slug": "organisation-internationale",
     "nom": "Organisation internationale",
+    "description": "",
     "octave_id": "ft-profil-pers-mor-oi",
     "enfants": [
      {
@@ -3151,6 +3156,13 @@
       "description": "",
       "octave_id": "ft-profil-etre",
       "enfants": []
+     },
+     {
+      "slug": "plante-medicinale",
+      "nom": "Plante médicinale",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
      }
     ]
    },
@@ -3173,7 +3185,88 @@
     "nom": "Être légendaire ou mythologique",
     "description": "",
     "octave_id": "ft-profil-etre",
-    "enfants": []
+    "enfants": [
+     {
+      "slug": "etre-cosmique",
+      "nom": "Être cosmique",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
+     }
+    ]
+   },
+   {
+    "slug": "concept",
+    "nom": "Concept",
+    "description": "",
+    "octave_id": "ft-profil-etre",
+    "enfants": [
+     {
+      "slug": "couleur",
+      "nom": "Couleur",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
+     },
+     {
+      "slug": "nombre",
+      "nom": "Nombre",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
+     },
+     {
+      "slug": "forme",
+      "nom": "Forme géométrique",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
+     }
+    ]
+   },
+   {
+    "slug": "theorie-savoir",
+    "nom": "Théorie et savoir",
+    "description": "",
+    "octave_id": "ft-profil-etre",
+    "enfants": [
+     {
+      "slug": "theorie-scientifique",
+      "nom": "Théorie et loi scientifique",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
+     },
+     {
+      "slug": "theorie-refutee",
+      "nom": "Théorie alternative ou réfutée",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
+     }
+    ]
+   },
+   {
+    "slug": "croyance-recit",
+    "nom": "Croyance et récit",
+    "description": "",
+    "octave_id": "ft-profil-etre",
+    "enfants": [
+     {
+      "slug": "mythe-legende",
+      "nom": "Mythe et légende",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
+     },
+     {
+      "slug": "religion-spiritualite",
+      "nom": "Religion et spiritualité",
+      "description": "",
+      "octave_id": "ft-profil-etre",
+      "enfants": []
+     }
+    ]
    }
   ]
  },
@@ -3183,30 +3276,64 @@
    {
     "slug": "espace-cosmique",
     "nom": "Espace cosmique",
+    "description": "",
     "octave_id": "ft-profil-lieu-cos",
-    "enfants": []
+    "enfants": [
+     {
+      "slug": "etoile",
+      "nom": "Étoile",
+      "description": "",
+      "octave_id": "ft-profil-lieu-cos",
+      "enfants": []
+     },
+     {
+      "slug": "planete",
+      "nom": "Planète et lune",
+      "description": "",
+      "octave_id": "ft-profil-lieu-cos",
+      "enfants": []
+     },
+     {
+      "slug": "galaxie",
+      "nom": "Galaxie et nébuleuse",
+      "description": "",
+      "octave_id": "ft-profil-lieu-cos",
+      "enfants": []
+     },
+     {
+      "slug": "constellation",
+      "nom": "Constellation",
+      "description": "",
+      "octave_id": "ft-profil-lieu-cos",
+      "enfants": []
+     }
+    ]
    },
    {
     "slug": "constellation-geopolitique",
     "nom": "Constellation géopolitique",
+    "description": "",
     "octave_id": "ft-profil-lieu-geo",
     "enfants": []
    },
    {
     "slug": "territoire-terrestre",
     "nom": "Territoire terrestre",
+    "description": "",
     "octave_id": "ft-profil-lieu-ter",
     "enfants": []
    },
    {
     "slug": "territoire-marin",
     "nom": "Territoire marin",
+    "description": "",
     "octave_id": "ft-profil-lieu-mar",
     "enfants": []
    },
    {
     "slug": "espace-virtuel",
     "nom": "Espace virtuel",
+    "description": "",
     "octave_id": "ft-profil-lieu-vir",
     "enfants": []
    }
@@ -3218,30 +3345,35 @@
    {
     "slug": "logiciel",
     "nom": "Logiciel",
+    "description": "",
     "octave_id": "ft-ressource-machine-log",
     "enfants": []
    },
    {
     "slug": "distributeur",
     "nom": "Distributeur",
+    "description": "",
     "octave_id": "ft-ressource-machine-dist",
     "enfants": []
    },
    {
     "slug": "vehicule",
     "nom": "Véhicule",
+    "description": "",
     "octave_id": "ft-ressource-machine-veh",
     "enfants": []
    },
    {
     "slug": "materiel-industriel",
     "nom": "Matériel industriel",
+    "description": "",
     "octave_id": "ft-ressource-machine-ind",
     "enfants": []
    },
    {
     "slug": "equipement-specialise",
     "nom": "Équipement spécialisé",
+    "description": "",
     "octave_id": "ft-ressource-machine-spe",
     "enfants": []
    }
@@ -3253,30 +3385,35 @@
    {
     "slug": "usine-production",
     "nom": "Usine / production",
+    "description": "",
     "octave_id": "ft-ressource-etab-usine",
     "enfants": []
    },
    {
     "slug": "commerce",
     "nom": "Commerce",
+    "description": "",
     "octave_id": "ft-ressource-etab-com",
     "enfants": []
    },
    {
     "slug": "culture-loisirs",
     "nom": "Culture / loisirs",
+    "description": "",
     "octave_id": "ft-ressource-etab-cult",
     "enfants": []
    },
    {
     "slug": "hebergement-restauration",
     "nom": "Hébergement / restauration",
+    "description": "",
     "octave_id": "ft-ressource-etab-heb",
     "enfants": []
    },
    {
     "slug": "services-publics",
     "nom": "Services publics",
+    "description": "",
     "octave_id": "ft-ressource-etab-pub",
     "enfants": []
    }
@@ -3377,6 +3514,13 @@
       "enfants": []
      }
     ]
+   },
+   {
+    "slug": "partage-fichiers",
+    "nom": "Partage de fichiers",
+    "description": "",
+    "octave_id": "ft-ressource-infra",
+    "enfants": []
    }
   ]
  },
@@ -3548,6 +3692,20 @@
    {
     "slug": "metiers-artisanat-industrie",
     "nom": "Artisanat et industrie",
+    "description": "",
+    "octave_id": "ft-action-support",
+    "enfants": []
+   },
+   {
+    "slug": "metiers-droit-justice",
+    "nom": "Droit et justice",
+    "description": "",
+    "octave_id": "ft-action-support",
+    "enfants": []
+   },
+   {
+    "slug": "metiers-enseignement-recherche",
+    "nom": "Enseignement et recherche",
     "description": "",
     "octave_id": "ft-action-support",
     "enfants": []
@@ -3729,7 +3887,21 @@
    },
    {
     "slug": "bande-dessinee",
-    "nom": "Bande dessinée",
+    "nom": "Bande dessinée et manga",
+    "description": "",
+    "octave_id": "ft-indication-press",
+    "enfants": []
+   },
+   {
+    "slug": "actualite-communique",
+    "nom": "Actualité et communiqué",
+    "description": "",
+    "octave_id": "ft-indication-press",
+    "enfants": []
+   },
+   {
+    "slug": "carte-atlas",
+    "nom": "Carte et atlas",
     "description": "",
     "octave_id": "ft-indication-press",
     "enfants": []
@@ -3860,6 +4032,20 @@
     "description": "",
     "octave_id": "ft-indication-multi",
     "enfants": []
+   },
+   {
+    "slug": "animation",
+    "nom": "Animation (films, séries, animés)",
+    "description": "",
+    "octave_id": "ft-indication-multi",
+    "enfants": []
+   },
+   {
+    "slug": "jeu-video",
+    "nom": "Jeu vidéo",
+    "description": "",
+    "octave_id": "ft-indication-multi",
+    "enfants": []
    }
   ]
  },
@@ -3909,31 +4095,43 @@
    {
     "slug": "billetterie",
     "nom": "Billetterie",
+    "description": "",
     "octave_id": "ft-produit-seance-bill",
     "enfants": []
    },
    {
     "slug": "location",
     "nom": "Location",
+    "description": "",
     "octave_id": "ft-produit-seance-loc",
     "enfants": []
    },
    {
     "slug": "consultation",
     "nom": "Consultation",
+    "description": "",
     "octave_id": "ft-produit-seance-cons",
     "enfants": []
    },
    {
     "slug": "session",
     "nom": "Session",
+    "description": "",
     "octave_id": "ft-produit-seance-sess",
     "enfants": []
    },
    {
     "slug": "experience",
     "nom": "Expérience",
+    "description": "",
     "octave_id": "ft-produit-seance-exp",
+    "enfants": []
+   },
+   {
+    "slug": "evenement-festival",
+    "nom": "Événement et festival",
+    "description": "",
+    "octave_id": "ft-produit-seance",
     "enfants": []
    }
   ]
@@ -3944,30 +4142,35 @@
    {
     "slug": "coaching",
     "nom": "Coaching",
+    "description": "",
     "octave_id": "ft-produit-perf-coach",
     "enfants": []
    },
    {
     "slug": "therapie",
     "nom": "Thérapie",
+    "description": "",
     "octave_id": "ft-produit-perf-ther",
     "enfants": []
    },
    {
     "slug": "installation",
     "nom": "Installation",
+    "description": "",
     "octave_id": "ft-produit-perf-inst",
     "enfants": []
    },
    {
     "slug": "creation",
     "nom": "Création",
+    "description": "",
     "octave_id": "ft-produit-perf-creat",
     "enfants": []
    },
    {
     "slug": "expertise",
     "nom": "Expertise",
+    "description": "",
     "octave_id": "ft-produit-perf-exp",
     "enfants": []
    }
@@ -3979,78 +4182,133 @@
    {
     "slug": "nourriture",
     "nom": "Nourriture",
+    "description": "",
     "octave_id": "ft-produit-march-nour",
     "enfants": []
    },
    {
     "slug": "vetement",
     "nom": "Vêtement",
+    "description": "",
     "octave_id": "ft-produit-march-vet",
     "enfants": []
    },
    {
     "slug": "equipement",
     "nom": "Équipement",
+    "description": "",
     "octave_id": "ft-produit-march-equip",
     "enfants": []
    },
    {
     "slug": "electronique",
     "nom": "Électronique",
+    "description": "",
     "octave_id": "ft-produit-march-elec",
     "enfants": []
    },
    {
     "slug": "mobilier",
     "nom": "Mobilier",
+    "description": "",
     "octave_id": "ft-produit-march-mob",
     "enfants": []
+   },
+   {
+    "slug": "produit-numerique",
+    "nom": "Produit numérique",
+    "description": "",
+    "octave_id": "ft-produit-num",
+    "enfants": [
+     {
+      "slug": "e-book",
+      "nom": "Livre numérique",
+      "description": "",
+      "octave_id": "ft-produit-num-ebook",
+      "enfants": []
+     },
+     {
+      "slug": "e-formation",
+      "nom": "Cours en ligne payant",
+      "description": "",
+      "octave_id": "ft-produit-num-eform",
+      "enfants": []
+     },
+     {
+      "slug": "audio",
+      "nom": "Musique et livre audio",
+      "description": "",
+      "octave_id": "ft-produit-num-aud",
+      "enfants": []
+     },
+     {
+      "slug": "video",
+      "nom": "Vidéo à la demande",
+      "description": "",
+      "octave_id": "ft-produit-num-vid",
+      "enfants": []
+     },
+     {
+      "slug": "logiciel-application",
+      "nom": "Logiciel et application",
+      "description": "",
+      "octave_id": "ft-produit-num-log",
+      "enfants": []
+     },
+     {
+      "slug": "modele",
+      "nom": "Modèle et template",
+      "description": "",
+      "octave_id": "ft-produit-num",
+      "enfants": []
+     }
+    ]
    }
   ]
  },
- "boutique": {
-  "octave_id": "ft-produit-num",
+ "enseigne": {
+  "octave_id": "ft-produit-ens",
   "categories": [
    {
-    "slug": "e-book",
-    "nom": "Livre numérique",
+    "slug": "grande-distribution",
+    "nom": "Grande distribution",
     "description": "",
-    "octave_id": "ft-produit-num-ebook",
+    "octave_id": "ft-produit-ens-dist",
     "enfants": []
    },
    {
-    "slug": "e-formation",
-    "nom": "Cours en ligne payant",
+    "slug": "mode-beaute",
+    "nom": "Mode et beauté",
     "description": "",
-    "octave_id": "ft-produit-num-eform",
+    "octave_id": "ft-produit-ens-mode",
     "enfants": []
    },
    {
-    "slug": "audio",
-    "nom": "Musique et livre audio",
+    "slug": "maison-equipement",
+    "nom": "Maison et équipement",
     "description": "",
-    "octave_id": "ft-produit-num-aud",
+    "octave_id": "ft-produit-ens-maison",
     "enfants": []
    },
    {
-    "slug": "video",
-    "nom": "Vidéo à la demande",
+    "slug": "culture-loisirs",
+    "nom": "Culture et loisirs",
     "description": "",
-    "octave_id": "ft-produit-num-vid",
+    "octave_id": "ft-produit-ens-cult",
     "enfants": []
    },
    {
-    "slug": "logiciel-application",
-    "nom": "Logiciel et application",
+    "slug": "restauration",
+    "nom": "Restauration",
     "description": "",
-    "octave_id": "ft-produit-num-log",
+    "octave_id": "ft-produit-ens-resto",
     "enfants": []
    },
    {
-    "slug": "modele",
-    "nom": "Modèle et template",
+    "slug": "boutique-en-ligne",
+    "nom": "Boutique en ligne",
     "description": "",
-    "octave_id": "ft-produit-num",
+    "octave_id": "ft-produit-ens-ligne",
     "enfants": []
    }
   ]
@@ -4061,30 +4319,35 @@
    {
     "slug": "acces",
     "nom": "Accès",
+    "description": "",
     "octave_id": "ft-produit-pass-acc",
     "enfants": []
    },
    {
     "slug": "abonnement",
     "nom": "Abonnement",
+    "description": "",
     "octave_id": "ft-produit-pass-abo",
     "enfants": []
    },
    {
     "slug": "licence",
     "nom": "Licence",
+    "description": "",
     "octave_id": "ft-produit-pass-lic",
     "enfants": []
    },
    {
     "slug": "membership",
     "nom": "Membership",
+    "description": "",
     "octave_id": "ft-produit-pass-mem",
     "enfants": []
    },
    {
     "slug": "forfait",
     "nom": "Forfait",
+    "description": "",
     "octave_id": "ft-produit-pass-for",
     "enfants": []
    }
