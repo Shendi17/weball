@@ -20,6 +20,9 @@
   {%- elif v is string -%}{{ v|date_fr }}
   {%- else -%}{{ v }}{%- endif -%}
 {%- endmacro %}
+{% macro sources_du(lib) -%}
+{% for n in vue.renvois.get(lib, []) %}<sup class="renvoi"><a href="#sources" title="Source {{ n }}">[{{ n }}]</a></sup>{% endfor %}
+{%- endmacro %}
 {% macro paragraphes(texte) -%}
   {%- for p in (texte|string).split('\n') if p.strip() %}<p>{{ p }}</p>{% endfor -%}
 {%- endmacro %}
@@ -98,7 +101,7 @@ function sansImage(img) {
           {%- for g, t, ch in chemins_cats if t.slug != type.slug %}<p class="classement-aussi">Aussi dans <a href="/{{ g.slug }}/{{ t.slug }}/categorie/{{ ch[-1].slug }}">{{ t.nom }} › {{ ch|map(attribute='nom')|join(' › ') }}</a></p>{% endfor %}
         </nav>
         {% if vue.faits %}
-        <dl class="faits-cles">{% for lib, v, note in vue.faits %}<div><dt>{{ lib }}</dt><dd>{{ v }}{% if note %} <small>({{ note }})</small>{% endif %}</dd></div>{% endfor %}</dl>
+        <dl class="faits-cles">{% for lib, v, note in vue.faits %}<div><dt>{{ lib }}</dt><dd>{{ v }}{{ sources_du(lib) }}{% if note %} <small>({{ note }})</small>{% endif %}</dd></div>{% endfor %}</dl>
         {% endif %}
         {% if est_moderateur(request) %}<form class="enrichir" method="post" action="/fiche/{{ el.id }}/enrichir" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='INES enrichit la fiche (1 à 2 min)…'"><input type="hidden" name="csrf" value="{{ csrf_de(request) }}"><button type="submit">Enrichir la fiche avec INES</button>{% if request.query_params.get('galerie') %}<span class="enrichir-etat">{{ {'retiree': 'Photo retirée de la galerie.', 'principale': 'Photo principale changée.'}.get(request.query_params.get('galerie'), '') }}</span>{% endif %}{% if request.query_params.get('enrichie') %}<span class="enrichir-etat">{{ 'Fiche enrichie par INES.' if request.query_params.get('enrichie') == '1' else request.query_params.get('enrichie') }}</span>{% endif %}</form>{% endif %}
         {% if vue.boutons %}<p class="boutons">{% for nom, url in vue.boutons[:4] %}<a class="bouton {{ 'principal' if loop.first }}" href="{{ url }}" rel="nofollow noopener" target="_blank">{{ nom }} <span aria-hidden="true">↗</span></a>{% endfor %}</p>{% endif %}
@@ -130,7 +133,7 @@ function sansImage(img) {
         <section class="encadre">
           <h2>{{ enc.titre }}</h2>
           {% if enc.lignes and enc.lignes[0][0] %}
-          <dl>{% for lib, v in enc.lignes %}<dt>{{ lib }}</dt><dd>{{ valeur(v) }}</dd>{% endfor %}</dl>
+          <dl>{% for lib, v in enc.lignes %}<dt>{{ lib }}</dt><dd>{{ valeur(v) }}{{ sources_du(lib) }}</dd>{% endfor %}</dl>
           {% else %}
           {% for lib, v in enc.lignes %}<p>{{ valeur(v) }}</p>{% endfor %}
           {% endif %}
