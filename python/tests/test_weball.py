@@ -589,3 +589,23 @@ def test_boutique_devient_enseigne():
     r = client.get("/selection/boutique", follow_redirects=False)
     assert r.status_code == 301 and r.headers["location"] == "/selection/enseigne"
     assert client.get("/selection/enseigne").status_code == 200
+
+
+def test_faits_sources_de_l_enquete_web(monkeypatch):
+    """Fiche sans Wikidata (enquête web d'INES) : chaque fait renvoie à ses sources numérotées."""
+    client, Session = _client()
+    monkeypatch.setattr(main, "API_TOKEN", "jeton")
+    f = {"title": "Sérénis", "type_slug": "enseigne", "description": "Boutique en ligne de bien-être",
+         "resume": "Sérénis est une boutique en ligne [1].", "site_web": "https://serenis.example",
+         "faits": {"date_creation": "2026", "siege": "Lille", "fondateurs": "MultiProShop"},
+         "faits_sources": {"date_creation": {"sources": [1, 2], "confiance": 2}, "siege": {"sources": [2], "confiance": 1}},
+         "sources_enquete": [{"n": 1, "titre": "Sérénis", "url": "https://serenis.example", "site": "serenis.example"},
+                             {"n": 2, "titre": "Article", "url": "https://presse.example/a", "site": "presse.example"}]}
+    r = client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton"})
+    assert r.status_code == 200, r.text
+    page = client.get(r.json()["url"].replace(main.SITE_URL, "")).text
+    assert "Sources de la fiche" in page and "[2] Article" in page
+    assert page.count('class="renvoi"') == 3  # création [1][2], siège [2]
+    with Session() as s:
+        el = s.get(main.Element, r.json()["id"])
+        assert el.donnees["faits_sources"]["ville"]["sources"] == [2] and el.donnees["fondateurs"] == "MultiProShop"

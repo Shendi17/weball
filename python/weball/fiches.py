@@ -42,9 +42,11 @@ class VueFiche:
     sections: list         # [Section]
     encadres: list         # [Encadre] colonne de droite
     carte: tuple | None    # (lat, lon, libellé)
+    renvois: dict = field(default_factory=dict)  # {libellé du fait: [numéros des sources]} (enquête web d'INES)
 
 
 LIBELLES = {
+    "nombre_magasins": "Nombre de magasins", "fondateurs": "Fondateurs", "occupation": "Activité",
     "nationalite": "Nationalité", "date_naissance": "Naissance", "date_deces": "Décès",
     "lieu_naissance": "Lieu de naissance", "lieu_deces": "Lieu de décès", "cause_deces": "Cause du décès",
     "oeuvres_principales": "Œuvres principales", "site_web": "Site web", "wikipedia_url": "Wikipédia",
@@ -312,7 +314,22 @@ PLAN_MEDIAS = (
     ("site_officiel_pages", "site-officiel", "Sur le site officiel", "liens"),
     ("liens_web", "sur-le-web", "Ailleurs sur le web", "liens"),
     ("biographie_sources", "sources-presentation", "Sources de la présentation détaillée", "liens"),
+    ("sources_enquete", "sources", "Sources de la fiche", "liens"),
 )
+# Libellés sous lesquels un fait apparaît, quand ce n'est pas celui de LIBELLES (vues personnalité et autorité)
+LIBELLES_FAITS = {"date_naissance": "Naissance", "date_deces": "Décès", "date_creation_org": "Création",
+                  "ville": "Siège", "dirigeant": "Dirigeant", "effectifs": "Effectifs",
+                  "chiffre_affaires": "Chiffre d'affaires", "secteur": "Secteur"}
+
+
+def renvois(d: dict) -> dict:
+    """{libellé affiché: [numéros]} pour les faits trouvés par l'enquête web, renvoyant à « Sources de la fiche »."""
+    out = {}
+    for cle, info in (d.get("faits_sources") or {}).items():
+        if isinstance(info, dict) and info.get("sources"):
+            for lib in {LIBELLES_FAITS.get(cle), libelle(cle)} - {None}:  # vue dédiée ou « En bref »
+                out[lib] = [int(n) for n in info["sources"]]
+    return out
 
 
 def _sections(d: dict, plan, pris: set) -> list:
@@ -446,6 +463,11 @@ def vue_fiche(type_slug: str, donnees: dict, sous_titre: str | None = None, titr
     # Veille web publiée par INES (Brave) : actualités, vidéos, pages de référence, pour tous les types
     if isinstance(d.get("biographie_sources"), list):
         d["biographie_sources"] = sources_lisibles(d["biographie_sources"])
+    if isinstance(d.get("sources_enquete"), list):
+        d["sources_enquete"] = [{"titre": f"[{x.get('n')}] {x.get('titre') or x.get('site') or x.get('url')}"[:110],
+                                 "url": x.get("url")} for x in d["sources_enquete"] if isinstance(x, dict) and x.get("url")]
+    vue.renvois = renvois(d)
+    pris.add("faits_sources")
     vue.sections += _sections(d, PLAN_MEDIAS, pris)
     # Le reste : rien ne se perd. Valeurs simples dans « En bref », structures en fin de fiche.
     en_bref = []

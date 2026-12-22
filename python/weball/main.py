@@ -276,7 +276,9 @@ API_TOKEN = os.environ.get("WEBALL_API_TOKEN", "")
 
 FAITS_PAR_TYPE = ("date_publication", "auteur", "genre", "langue_originale", "nombre_pages", "realisateur", "duree",
                   "nom_scientifique", "statut_conservation", "superficie", "chef_executif", "pays_origine",
-                  "inventeur", "decerne_par", "sport", "debut", "fin", "lieu", "serie", "taille")
+                  "inventeur", "decerne_par", "sport", "debut", "fin", "lieu", "serie", "taille", "nombre_magasins")
+# Faits de l'enquête web (INES) → clés de la fiche Weball, pour relier chaque fait à ses sources
+CLES_WEBALL = {"date_creation": "date_creation_org", "siege": "ville"}
 
 
 def titre_de_fiche(titre: str | None, type_slug: str | None) -> str:
@@ -302,8 +304,8 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
         fondateurs = [r["nom"] for r in f.get("relations") or [] if r.get("propriete") == "P112"]
         d.update({"date_creation_org": faits.get("date_creation"), "effectifs": faits.get("effectifs"),
                   "secteur": faits.get("secteur"), "ville": faits.get("siege"), "pays": faits.get("pays"),
-                  "dirigeant": dirigeants[0] if dirigeants else None,
-                  "fondateurs": ", ".join(fondateurs) if fondateurs else None})
+                  "dirigeant": dirigeants[0] if dirigeants else faits.get("dirigeant"),
+                  "fondateurs": ", ".join(fondateurs) if fondateurs else faits.get("fondateurs")})
     # Montants les plus récents (fortune, chiffre d'affaires…) et quelques faits de plus
     for k in ("fortune", "chiffre_affaires", "resultat_net", "capitalisation", "actif_total", "population",
               "nom_officiel", "surnom"):
@@ -332,6 +334,9 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
                          "plateforme": yt.get("titre")} for v in yt["dernieres"]] + (d["videos"] or []))[:12]
     if yt.get("abonnes"):
         d["chaine_youtube"] = f"{int(yt['abonnes']):,} abonnés".replace(",", " ")
+    # Enquête web d'INES : chaque fait relié à ses sources numérotées (« Sources de la fiche »)
+    d["sources_enquete"] = f.get("sources_enquete") or None
+    d["faits_sources"] = {CLES_WEBALL.get(k, k): v for k, v in (f.get("faits_sources") or {}).items()} or None
     # Présentation détaillée (Perplexity, relue dans INES) et ses sources
     bio = f.get("biographie") or {}
     d["biographie"] = bio.get("texte") or None
@@ -384,7 +389,8 @@ def charge_enrichissement(db: Session, el: Element) -> dict:
     """Ce que Weball envoie à INES pour enrichir une fiche (bouton « Enrichir la fiche », tools/)."""
     c = categorie_principale(el)
     return {"titre": el.titre, "type_slug": el.type_slug, "description": el.description, "weball_id": el.id,
-            "wikidata_id": (el.donnees or {}).get("wikidata_id"), "categorie": c.slug if c else None,
+            "wikidata_id": (el.donnees or {}).get("wikidata_id"), "site_web": (el.donnees or {}).get("site_web"),
+            "sous_titre": el.sous_titre, "categorie": c.slug if c else None,
             "categories": chemins_du_type(el.type_slug)}
 
 
@@ -533,7 +539,8 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
     for k, v in _champs_ines(type_slug, f).items():
         if suit_ines or k in ("wikidata_id", "sources", "relations", "actualites", "videos", "liens_web",
                               "chaine_youtube", "registre_officiel", "galerie_photos", "biographie",
-                              "biographie_sources", "fortune", "chiffre_affaires", "capitalisation") \
+                              "biographie_sources", "fortune", "chiffre_affaires", "capitalisation",
+                              "sources_enquete", "faits_sources") \
                 or vide_champ(donnees.get(k)):
             donnees[k] = v
     if donnees.get("galerie_photos"):  # photos retirées par un modérateur : elles ne reviennent pas

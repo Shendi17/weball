@@ -430,3 +430,7 @@ a.chiffre:hover { border-color: var(--c, var(--encre)); }
 .filtre-seul { margin: .35rem 0; }
 .filtres-section + ul { list-style: none; margin: 0 0 .4rem; padding-left: .2rem; }
 .filtres-section + ul li { padding: .1rem 0; }
+
+/* Renvois aux sources d'un fait (enquête web d'INES) */
+sup.renvoi { font-size: .7em; margin-left: .15em; }
+sup.renvoi a { text-decoration: none; color: var(--accent, #1c7ed6); }
