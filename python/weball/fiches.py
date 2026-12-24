@@ -47,6 +47,8 @@ class VueFiche:
 
 LIBELLES = {
     "nombre_magasins": "Nombre de magasins", "fondateurs": "Fondateurs", "occupation": "Activité",
+    "competences": "Compétences", "formation_requise": "Formation", "code_isco": "Code ISCO",
+    "classe_taxonomique": "Classe", "famille_taxonomique": "Famille",
     "nationalite": "Nationalité", "date_naissance": "Naissance", "date_deces": "Décès",
     "lieu_naissance": "Lieu de naissance", "lieu_deces": "Lieu de décès", "cause_deces": "Cause du décès",
     "oeuvres_principales": "Œuvres principales", "site_web": "Site web", "wikipedia_url": "Wikipédia",

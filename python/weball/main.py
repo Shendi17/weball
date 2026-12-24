@@ -276,7 +276,9 @@ API_TOKEN = os.environ.get("WEBALL_API_TOKEN", "")
 
 FAITS_PAR_TYPE = ("date_publication", "auteur", "genre", "langue_originale", "nombre_pages", "realisateur", "duree",
                   "nom_scientifique", "statut_conservation", "superficie", "chef_executif", "pays_origine",
-                  "inventeur", "decerne_par", "sport", "debut", "fin", "lieu", "serie", "taille", "nombre_magasins")
+                  "inventeur", "decerne_par", "sport", "debut", "fin", "lieu", "serie", "taille", "nombre_magasins",
+                  # bases spécialisées (INES, étape 2) : métiers (ESCO) et espèces (GBIF)
+                  "competences", "formation_requise", "code_isco", "classe_taxonomique", "famille_taxonomique")
 # Faits de l'enquête web (INES) → clés de la fiche Weball, pour relier chaque fait à ses sources
 CLES_WEBALL = {"date_creation": "date_creation_org", "siege": "ville"}
 
