@@ -434,3 +434,12 @@ a.chiffre:hover { border-color: var(--c, var(--encre)); }
 /* Renvois aux sources d'un fait (enquête web d'INES) */
 sup.renvoi { font-size: .7em; margin-left: .15em; }
 sup.renvoi a { text-decoration: none; color: var(--accent, #1c7ed6); }
+
+/* Veille des fiches : changements récents et désaccords Wikidata / web (étape 3) */
+.historique-veille { margin: .6rem 0; font-size: .9em; }
+.historique-veille summary { cursor: pointer; }
+.historique-veille ul { margin: .4rem 0 0; padding-left: 1.1rem; }
+.historique-veille li { margin: .2rem 0; }
+.contradictions { margin: .6rem 0; padding: .6rem .8rem; border-left: 3px solid #e8590c; background: #fff4e6; font-size: .9em; }
+.contradictions ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.veille-tableau td, .veille-tableau th { padding: .25rem .6rem; text-align: left; vertical-align: top; }

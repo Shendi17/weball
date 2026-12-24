@@ -609,3 +609,53 @@ def test_faits_sources_de_l_enquete_web(monkeypatch):
     with Session() as s:
         el = s.get(main.Element, r.json()["id"])
         assert el.donnees["faits_sources"]["ville"]["sources"] == [2] and el.donnees["fondateurs"] == "MultiProShop"
+
+
+def test_veille_historique_desaccords_et_tableau(monkeypatch):
+    """Étape 3 : la veille note les faits qui changent ; les désaccords Wikidata / web vont aux modérateurs ;
+    le tableau de bord /admin résume sources et veille."""
+    import asyncio
+    from datetime import datetime
+
+    from fastapi.responses import Response
+    from weball import membres, veille
+    monkeypatch.setenv("WEBALL_MODERATEURS", "modo-1")
+    monkeypatch.setattr(main, "API_TOKEN", "jeton")
+    client, Session = _client()
+    monkeypatch.setattr(main, "SessionLocal", Session)
+    f = {"qid": "Q1", "title": "Fnac", "type_slug": "enseigne", "faits": {"nombre_magasins": "1 000", "pays": "France"},
+         "faits_sources": {"nombre_magasins": {"sources": [1], "confiance": 1}},
+         "sources_enquete": [{"n": 1, "titre": "Fnac", "url": "https://www.fnac.com/a", "site": "fnac.com"}]}
+    r = client.post("/api/fiches/import", json=f, headers={"Authorization": "Bearer jeton"})
+    ident = r.json()["id"]
+
+    async def ines_republie(db, el):  # INES enrichit : la fiche revient avec un chiffre à jour et un désaccord
+        g = {**f, "faits": {"nombre_magasins": "1 484 (2025)", "pays": "France"},
+             "contradictions": [{"cle": "date_creation", "wikidata": "1954", "web": "1957", "sources": [1]}]}
+        assert client.post("/api/fiches/import", json=g, headers={"Authorization": "Bearer jeton"}).status_code == 200
+    monkeypatch.setattr(main, "demander_enrichissement", ines_republie)
+
+    with Session() as db:  # fiche tout juste importée : pas encore due
+        assert veille.a_veiller(db, main.Element, ["enseigne"]) is None
+        el = db.get(main.Element, ident)
+        el.modifie_le = datetime(2020, 1, 1)
+        db.commit()
+    res = asyncio.run(veille.un_tour())
+    assert res["etat"] == "ok" and res["changements"][0]["apres"] == "1 484 (2025)"
+    with Session() as db:
+        d = db.get(main.Element, ident).donnees
+        assert d["veille_le"] and d["historique_veille"][0]["avant"] == "1 000"
+        assert d["contradictions"][0]["cle"] == "date_creation_org"
+        assert veille.a_veiller(db, main.Element, ["enseigne"]) is None  # vérifiée : plus due avant 30 jours
+    url = r.json()["url"].replace(main.SITE_URL, "")
+    page = client.get(url).text
+    assert "Vérifiée sur le web le" in page and "Changements récents (1)" in page and "1 000 → 1 484 (2025)" in page
+    assert "Wikidata et le web ne disent pas la même chose" not in page  # réservé aux modérateurs
+
+    tmp = Response()
+    membres.ecrire_session(tmp, {"membre": {"sub": "modo-1", "email": "m@exemple.fr", "nom": "Modo"}}, https=False)
+    client.cookies.set(membres.COOKIE, tmp.headers["set-cookie"].split(";")[0].split("=", 1)[1])
+    assert "Wikidata et le web ne disent pas la même chose" in client.get(url).text
+    admin = client.get("/admin").text
+    assert "Sources et veille" in admin and "fnac.com (1)" in admin and "1 000 → 1 484 (2025)" in admin
+    assert "« 1954 » ou « 1957 »" in admin

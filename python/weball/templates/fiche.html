@@ -149,7 +149,21 @@ function sansImage(img) {
           <h2>À propos de la fiche</h2>
           <dl>
             <dt>Fiche ajoutée le</dt><dd><time datetime="{{ el.cree_le.date().isoformat() }}">{{ el.cree_le.date().isoformat()|date_fr }}</time></dd>
+            {%- set dv = el.donnees or {} %}
+            {%- if dv.get('veille_le') %}
+            <dt>Vérifiée sur le web le</dt><dd><time datetime="{{ dv.veille_le[:10] }}">{{ dv.veille_le[:10]|date_fr }}</time></dd>
+            {%- endif %}
           </dl>
+          {%- if dv.get('historique_veille') %}
+          <details class="historique-veille"><summary>Changements récents ({{ dv.historique_veille|length }})</summary>
+            <ul>{% for c in dv.historique_veille[:10] %}<li><time datetime="{{ c.date[:10] }}">{{ c.date[:10]|date_fr }}</time> · <strong>{{ libelle(c.cle) }}</strong> : {% if c.avant and c.apres %}{{ c.avant }} → {{ c.apres }}{% elif c.apres %}ajouté ({{ c.apres }}){% else %}retiré ({{ c.avant }}){% endif %}</li>{% endfor %}</ul>
+          </details>
+          {%- endif %}
+          {%- if est_moderateur(request) and dv.get('contradictions') %}
+          <div class="contradictions" role="note"><strong>Pour les modérateurs : Wikidata et le web ne disent pas la même chose</strong>
+            <ul>{% for c in dv.contradictions %}<li><strong>{{ libelle(c.cle) }}</strong> : Wikidata « {{ c.wikidata }} », web « {{ c.web }} »{% if c.sources %} (sources {% for n in c.sources %}<a href="#sources">[{{ n }}]</a>{% endfor %}){% endif %}</li>{% endfor %}</ul>
+          </div>
+          {%- endif %}
           <p><a href="/proposer?fiche={{ el.id }}" rel="nofollow">Proposer une correction</a></p>
         </section>
         {% if liens %}
