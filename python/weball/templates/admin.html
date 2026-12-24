@@ -40,6 +40,27 @@
         <p><small>Fiches sans catégorie de l'arbre ACTIVE. Pour les ranger : <code>python -m tools.classer_fiches</code>, ou ajouter la catégorie qui manque dans INES.</small></p>
         {% else %}<p>Toutes les fiches sont rangées.</p>{% endif %}
       </section>
+      <section class="panneau">
+        <h2>Sources et veille</h2>
+        <ul>
+          <li><span>Fiches enquêtées sur le web</span><small>{{ veille.enquetees }} / {{ total }}</small></li>
+          <li><span>Faits sourcés</span><small>{{ veille.faits }}, dont {{ veille.part_confirmes }} % confirmés par au moins 2 sites</small></li>
+          <li><span>Fiches vérifiées par la veille</span><small>{{ veille.veillees }} · {{ veille.dues }} à revoir (plus de {{ veille.jours }} jours){% if not veille.active %} · veille arrêtée{% endif %}</small></li>
+        </ul>
+        {% if veille.sites %}<p><small>Sites les plus cités : {% for h, n in veille.sites %}{{ h }} ({{ n }}){{ ', ' if not loop.last }}{% endfor %}</small></p>{% endif %}
+      </section>
+      <section class="panneau">
+        <h2>Changements détectés</h2>
+        {% if veille.changements %}<ul>{% for c, el in veille.changements %}<li><span><a href="{{ url_fiche(el) }}">{{ el.titre }}</a> · {{ libelle(c.cle) }} : {{ c.avant or '∅' }} → {{ c.apres or '∅' }}</span><small>{{ c.date[:10]|date_fr }}</small></li>{% endfor %}</ul>
+        {% else %}<p>Aucun changement pour l'instant.</p>{% endif %}
+        {% if veille.erreurs %}<p><small>Échecs : {% for e, el in veille.erreurs %}<a href="{{ url_fiche(el) }}">{{ el.titre }}</a> ({{ e }}){{ ', ' if not loop.last }}{% endfor %}</small></p>{% endif %}
+      </section>
+      <section class="panneau">
+        <h2>Désaccords Wikidata / web</h2>
+        {% if veille.contradictions %}<ul>{% for c, el in veille.contradictions %}<li><span><a href="{{ url_fiche(el) }}#sources">{{ el.titre }}</a> · {{ libelle(c.cle) }} : « {{ c.wikidata }} » ou « {{ c.web }} »</span><small>{{ (c.sources or [])|length }} source{{ 's' if (c.sources or [])|length > 1 }}</small></li>{% endfor %}</ul>
+        <p><small>Wikidata reste affiché. Corriger dans Wikidata, ou proposer une correction sur la fiche.</small></p>
+        {% else %}<p>Aucun désaccord.</p>{% endif %}
+      </section>
     </div>
   </div>
 </div>

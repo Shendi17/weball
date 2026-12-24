@@ -20,7 +20,7 @@ from slugify import slugify
 from sqlalchemy import String, delete, func, insert, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from . import arbre, ines, membres
+from . import arbre, ines, membres, veille
 from .arbre import Categorie
 from .catalogue import OUTILS, TYPES_RENOMMES
 from .fiches import date_fr, image_url, libelle, liens_reseaux, vue_fiche
@@ -49,6 +49,14 @@ PAR_PAGE = 24
 SITE_URL = os.environ.get("WEBALL_SITE_URL", "https://weball.weballone.com").rstrip("/")
 
 app = FastAPI(title="Weball", docs_url=None, redoc_url=None)
+
+
+@app.on_event("startup")
+async def _demarrer_veille() -> None:
+    """Veille des fiches (réenrichissement périodique par INES) : seulement là où INES est joignable."""
+    if veille.ACTIVE and API_TOKEN:
+        import asyncio
+        app.state.veille = asyncio.create_task(veille.boucle())
 app.mount("/static", StaticFiles(directory=ICI / "static"), name="static")
 # Photos et logos hérités du site PHP (chemins /photos/x.jpg et /logos/x.png en base).
 PUBLIC = ICI.parents[1] / "public"
@@ -265,7 +273,8 @@ def admin(request: Request, db: Session = Depends(get_db)):
     return _page(request, "admin.html", {
         "par_groupe": par_groupe, "total": total, "sans_cat": sans_cat, "a_classer": a_classer,
         "props": props, "pstats": pstats, "contributeurs": contributeurs, "comptes": comptes,
-        "elements": _elements_de(db, props), "arbre_source": "INES" if arbre.SOURCE == "ines" else "copie locale"})
+        "elements": _elements_de(db, props), "arbre_source": "INES" if arbre.SOURCE == "ines" else "copie locale",
+        "veille": veille.tableau(db.scalars(select(Element).where(Element.type_slug.in_(TYPES_PAR_SLUG))))})
 
 
 # --- Publication directe depuis INES (Items validés) ------------------------------------------
@@ -310,7 +319,10 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
                   "fondateurs": ", ".join(fondateurs) if fondateurs else faits.get("fondateurs")})
     # Montants les plus récents (fortune, chiffre d'affaires…) et quelques faits de plus
     for k in ("fortune", "chiffre_affaires", "resultat_net", "capitalisation", "actif_total", "population",
-              "nom_officiel", "surnom"):
+              "nom_officiel", "surnom",
+              # OSINT des organisations et des sites (INES, étape 3)
+              "lei", "maison_mere", "derniere_annonce_legale", "editeur", "note_moyenne", "technologies",
+              "hebergeur", "date_enregistrement_domaine"):
         d[k] = faits.get(k)
     # Faits propres aux autres types : œuvre, espèce, lieu, prix, sport… (« En bref » de la fiche)
     if type_slug not in ("personnalite", "autorite"):
@@ -339,6 +351,9 @@ def _champs_ines(type_slug: str, f: dict) -> dict:
     # Enquête web d'INES : chaque fait relié à ses sources numérotées (« Sources de la fiche »)
     d["sources_enquete"] = f.get("sources_enquete") or None
     d["faits_sources"] = {CLES_WEBALL.get(k, k): v for k, v in (f.get("faits_sources") or {}).items()} or None
+    # Désaccords entre Wikidata et le web (modérateurs seulement) : Wikidata reste affiché
+    d["contradictions"] = [{**c, "cle": CLES_WEBALL.get(c.get("cle"), c.get("cle"))} for c in f.get("contradictions") or []
+                           if isinstance(c, dict)] or None
     # Présentation détaillée (Perplexity, relue dans INES) et ses sources
     bio = f.get("biographie") or {}
     d["biographie"] = bio.get("texte") or None
@@ -469,6 +484,21 @@ async def moderer_galerie(element_id: int, request: Request, db: Session = Depen
     return RedirectResponse(f"{url_fiche(el)}?galerie={etat}#galerie", status_code=303)
 
 
+async def demander_enrichissement(db: Session, el: Element) -> str | None:
+    """Demande à INES d'enrichir la fiche (il la republie ici). None si c'est fait, sinon la raison de l'échec."""
+    base = os.environ.get("WEBALL_INES_API_URL", "http://ines-backend:8000").rstrip("/")
+    try:
+        async with httpx.AsyncClient(timeout=400) as client:
+            r = await client.post(f"{base}/api/weball/enrichir", headers={"Authorization": f"Bearer {API_TOKEN}"},
+                                  json=charge_enrichissement(db, el))
+    except httpx.HTTPError:
+        return "INES ne répond pas pour le moment"
+    if r.status_code == 200:
+        return None
+    detail = r.json().get("detail") if r.headers.get("content-type", "").startswith("application/json") else None
+    return str(detail or "INES n'a pas pu enrichir la fiche")
+
+
 @app.post("/fiche/{element_id}/enrichir")
 async def enrichir_fiche(element_id: int, request: Request, db: Session = Depends(get_db)):
     """Bouton « Enrichir la fiche » (modérateurs) : INES identifie la fiche dans Wikidata, rassemble tout ce
@@ -478,14 +508,16 @@ async def enrichir_fiche(element_id: int, request: Request, db: Session = Depend
     if not el or el.type_slug not in TYPES_PAR_SLUG:
         raise HTTPException(404)
     retour = url_fiche(el)
-    base = os.environ.get("WEBALL_INES_API_URL", "http://ines-backend:8000").rstrip("/")
-    try:
-        async with httpx.AsyncClient(timeout=240) as client:
-            r = await client.post(f"{base}/api/weball/enrichir", headers={"Authorization": f"Bearer {API_TOKEN}"},
-                                  json=charge_enrichissement(db, el))
-        etat = "1" if r.status_code == 200 else (r.json().get("detail") if r.headers.get("content-type", "").startswith("application/json") else None) or "INES n'a pas pu enrichir la fiche"
-    except httpx.HTTPError:
-        etat = "INES ne répond pas pour le moment"
+    avant = dict(el.donnees or {})
+    etat = await demander_enrichissement(db, el)
+    if etat is None:  # comme la veille : ce qui a changé est noté dans l'historique de la fiche
+        db.expire_all()
+        el = db.get(Element, element_id)
+        d = dict(el.donnees or {})
+        veille.noter(d, avant, veille.maintenant())
+        el.donnees = d
+        db.commit()
+    etat = etat or "1"
     from urllib.parse import quote
     return RedirectResponse(f"{retour}?enrichie={quote(str(etat))}", status_code=303)
 
@@ -542,9 +574,11 @@ async def import_ines(request: Request, db: Session = Depends(get_db)):
         if suit_ines or k in ("wikidata_id", "sources", "relations", "actualites", "videos", "liens_web",
                               "chaine_youtube", "registre_officiel", "galerie_photos", "biographie",
                               "biographie_sources", "fortune", "chiffre_affaires", "capitalisation",
-                              "sources_enquete", "faits_sources") \
+                              "sources_enquete", "faits_sources", "contradictions") \
                 or vide_champ(donnees.get(k)):
             donnees[k] = v
+    if "faits_sources" in f and not f.get("contradictions"):  # nouvelle enquête sans désaccord
+        donnees.pop("contradictions", None)
     if donnees.get("galerie_photos"):  # photos retirées par un modérateur : elles ne reviennent pas
         retirees = set(donnees.get("photos_retirees") or [])
         donnees["galerie_photos"] = [u for u in donnees["galerie_photos"] if u not in retirees] or None
